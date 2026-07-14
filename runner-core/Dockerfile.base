@@ -1,0 +1,45 @@
+# agentdock-runner-base — 所有 agent runner 引擎共享的基础镜像
+#
+# 包含：runner_core 共享内核 + python 运行时 + ca-certificates + git + entrypoint。
+# 各引擎镜像 FROM 本镜像，只需 pip install <sdk> + COPY adapters + CMD。
+#
+# 构建上下文为项目根（docker-compose 里 build context: .）
+
+FROM python:3.11-slim
+
+# 中国镜像加速
+RUN sed -i 's|deb.debian.org|mirrors.aliyun.com|g' /etc/apt/sources.list.d/debian.sources \
+    && sed -i 's|security.debian.org|mirrors.aliyun.com|g' /etc/apt/sources.list.d/debian.sources
+
+# 运行时必需包：ca-certificates（HTTPS 信任根，调 LLM API 必需）+ git（agent 工具）
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates git \
+    && rm -rf /var/lib/apt/lists/*
+
+# 安装 runner_core 共享内核
+COPY runner-core /tmp/runner-core
+RUN pip install --no-cache-dir /tmp/runner-core
+
+# runner 用户（uid 10001，与各 runner 对齐）
+RUN useradd -m -u 10001 runner
+
+# workspace + skills 目录
+RUN mkdir -p /workspace /home/runner/.claude/skills
+
+# 系统级 skills 装到 ~/.claude/skills（与原 runner 对齐，用户技能运行时软链覆盖）
+COPY system-skills/ /home/runner/.claude/skills/
+RUN chown -R runner:runner /home/runner /workspace
+
+WORKDIR /app
+
+# 入口脚本：root chmod /workspace 后降权到 runner 运行 runner_core.server
+COPY runner-core/entrypoint.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh
+
+# HOME 指向 runner 家目录：容器以 root 启动（便于 chmod /workspace），entrypoint 降权到 runner 后，
+# 若 HOME 仍是 /root，SDK（如 nanobot 写 ~/.nanobot/sessions）会因权限失败。统一设 /home/runner。
+ENV PYTHONUNBUFFERED=1 PORT=8080 WORKSPACE_DIR=/workspace HOME=/home/runner
+
+EXPOSE 8080
+ENTRYPOINT ["/entrypoint.sh"]
+# CMD 由各引擎镜像覆盖，形如 ["adapters.claude_sdk:ClaudeSdkAdapter"]

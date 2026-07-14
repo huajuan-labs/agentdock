@@ -1,0 +1,16 @@
+.env
+node_modules/
+dist/
+data/
+web/node_modules/
+web/.svelte-kit/
+# workspace 是运行时用户数据目录（每用户独立会话/文件），不应入库
+workspace/
+*.db
+.DS_Store
+.omc/
+.omx/
+
+# Python bytecode
+__pycache__/
+*.pyc

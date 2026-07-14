@@ -1,0 +1,15 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "runner-core"
+version = "0.1.0"
+description = "agentdock agent runner shared core"
+requires-python = ">=3.11"
+dependencies = [
+  "aiohttp>=3.9",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["runner_core"]

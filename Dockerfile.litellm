@@ -1,0 +1,12 @@
+# anthropic→openai 转换代理镜像
+# ghcr litellm 镜像拉取受阻、pip 装 litellm[proxy] 也慢，改用纯 node 无依赖代理。
+# 复用已构建的 openclaw-mini 镜像（含 node 20 运行时），秒级 build。
+FROM agentdock-agent-runner-openclaw-mini:latest
+
+# 覆盖 openclaw-mini 的 runner entrypoint，直接跑代理
+ENTRYPOINT []
+WORKDIR /app
+COPY litellm-proxy.js /app/proxy.js
+
+EXPOSE 4000
+CMD ["node", "/app/proxy.js"]

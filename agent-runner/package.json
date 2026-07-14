@@ -1,0 +1,9 @@
+{
+  "name": "agentdock-agent-runner",
+  "version": "1.0.0",
+  "type": "module",
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "latest",
+    "tsx": "^4.0.0"
+  }
+}

@@ -1,0 +1,1358 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Myclaw</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#0c0c0b;--surface:#151513;--surface2:#1c1c19;--surface3:#232320;
+  --border:#2a2a26;--border-light:#353530;
+  --text:#edebe6;--text2:#c8c5be;--dim:#807d75;--dimmer:#55534d;
+  --accent:#d4a855;--accent-soft:#c99a3e;--accent-bright:#e8be6a;
+  --accent-dim:rgba(212,168,85,0.10);--accent-glow:rgba(212,168,85,0.06);
+  --accent-shadow:0 0 40px rgba(212,168,85,0.08);
+  --tool:#7eb8da;--tool-dim:rgba(126,184,218,0.10);
+  --error:#d95555;--error-dim:rgba(217,85,85,0.08);
+  --ok:#6abf7b;--ok-dim:rgba(106,191,123,0.10);
+  --sidebar-w:260px;
+  --radius:12px;--radius-sm:8px;--radius-xs:4px;
+  --font-body:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+  --font-display:'Source Serif 4',Georgia,'Times New Roman',serif;
+  --font-mono:'JetBrains Mono','SF Mono',Menlo,Consolas,monospace;
+  --ease:0.2s cubic-bezier(0.4,0,0.2,1);
+  --ease-spring:0.35s cubic-bezier(0.34,1.56,0.64,1);
+}
+html{scrollbar-color:var(--border) transparent}
+body{font-family:var(--font-body);background:var(--bg);color:var(--text);height:100vh;display:flex;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;overflow:hidden}
+
+/* ========== Sidebar — Linear/Arc 级品牌签名 ========== */
+#sidebar{
+  width:var(--sidebar-w);background:#090908;
+  display:flex;flex-direction:column;flex-shrink:0;
+  position:relative;overflow:hidden;
+}
+#sidebar::before{
+  content:'';position:absolute;top:0;left:0;bottom:0;width:2px;
+  background:linear-gradient(180deg,var(--accent) 0%,var(--accent-soft) 30%,transparent 70%);
+  opacity:.7;z-index:2;
+}
+#sidebar::after{
+  content:'';position:absolute;top:0;right:0;bottom:0;width:1px;
+  background:linear-gradient(180deg,rgba(212,168,85,0.06) 0%,transparent 30%,transparent 70%,rgba(212,168,85,0.04) 100%);
+  pointer-events:none;z-index:2;
+}
+#sidebar-header{padding:24px 20px 18px;display:flex;align-items:center;justify-content:space-between;position:relative}
+#sidebar-header::after{
+  content:'';position:absolute;top:-40px;left:20px;width:80px;height:80px;
+  background:radial-gradient(circle,rgba(212,168,85,0.12) 0%,transparent 70%);
+  pointer-events:none;z-index:0;
+}
+#sidebar-header h1{
+  font-family:var(--font-display);font-size:22px;color:var(--accent);
+  letter-spacing:-0.03em;font-weight:700;position:relative;z-index:1;
+  display:flex;align-items:center;gap:10px;
+}
+#sidebar-header h1 .logo-mark{
+  width:26px;height:26px;display:block;fill:var(--accent);
+  filter:drop-shadow(0 0 8px rgba(212,168,85,0.3));
+}
+#sidebar-header h1 span{
+  background:linear-gradient(135deg,var(--accent-bright),var(--accent-soft));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  background-clip:text;
+}
+.new-chat-wrap{position:relative;z-index:1}
+#new-chat{
+  background:none;border:1px solid var(--border);color:var(--dim);
+  border-radius:var(--radius-sm);padding:6px 16px;cursor:pointer;
+  font-family:var(--font-body);font-size:12px;font-weight:500;
+  transition:all var(--ease);letter-spacing:0.02em;
+}
+#new-chat:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-dim)}
+#engine-menu{display:none;position:absolute;top:calc(100% + 6px);right:0;background:var(--surface2);border:1px solid var(--border-light);border-radius:var(--radius);margin-top:0;min-width:200px;z-index:10;overflow:hidden;box-shadow:0 12px 48px rgba(0,0,0,.6)}
+#engine-menu.show{display:block}
+.engine-option{padding:11px 18px;cursor:pointer;font-size:13px;color:var(--text2);transition:all var(--ease);display:flex;align-items:center;gap:10px}
+.engine-option:hover{background:var(--accent-dim);color:var(--accent)}
+.engine-option .engine-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0;box-shadow:0 0 6px currentColor}
+.engine-option[data-engine="claude-sdk"] .engine-dot{background:var(--accent);color:var(--accent)}
+.engine-option[data-engine="deepagent"] .engine-dot{background:var(--tool);color:var(--tool)}
+.engine-option[data-engine="nanobot"] .engine-dot{background:var(--ok);color:var(--ok)}
+.engine-option[data-engine="openclaw-mini"] .engine-dot{background:#a78bfa;color:#a78bfa}
+
+/* Sidebar Search */
+#sidebar-search{padding:0 16px 12px;display:flex;align-items:center;gap:8px;position:relative}
+#sidebar-search .search-icon{width:14px;height:14px;color:var(--dim);flex-shrink:0;position:absolute;left:26px;z-index:1}
+#conv-search{
+  flex:1;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);
+  padding:8px 12px 8px 32px;color:var(--text2);font-size:12px;outline:none;
+  transition:all var(--ease);font-family:var(--font-body);
+}
+#conv-search:focus{border-color:var(--accent);background:var(--surface2);box-shadow:0 0 0 2px var(--accent-dim)}
+#conv-search::placeholder{color:var(--dimmer)}
+
+#conv-list{flex:1;overflow-y:auto;padding:8px 10px}
+#conv-list::-webkit-scrollbar{width:3px}
+#conv-list::-webkit-scrollbar-track{background:transparent}
+#conv-list::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+.conv-group{margin-bottom:8px}
+.conv-group-title{
+  font-size:10px;color:var(--dimmer);text-transform:uppercase;letter-spacing:0.08em;
+  padding:8px 14px 4px;font-weight:600;
+}
+.conv-item{
+  padding:10px 14px;border-radius:var(--radius-sm);cursor:pointer;
+  font-size:13px;color:var(--dim);margin-bottom:1px;
+  transition:all var(--ease);position:relative;
+}
+.conv-item:hover{background:var(--surface);color:var(--text2)}
+.conv-item.active{
+  background:var(--surface2);color:var(--text);
+  border-left:2px solid var(--accent);padding-left:12px;
+  box-shadow:inset 0 0 12px var(--accent-glow);
+}
+.conv-item .conv-row{display:flex;align-items:center;gap:6px}
+.conv-item .conv-text{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.conv-item .del-btn{display:none;background:none;border:none;color:var(--dimmer);cursor:pointer;font-size:15px;padding:0 2px;line-height:1;flex-shrink:0;transition:color var(--ease)}
+.conv-item:hover .del-btn{display:block}
+.conv-item .del-btn:hover{color:var(--error)}
+.engine-tag{font-size:9px;padding:2px 7px;border-radius:var(--radius-xs);font-weight:600;flex-shrink:0;line-height:1.4;letter-spacing:0.04em;text-transform:uppercase}
+.engine-tag.claude-sdk{background:var(--accent-dim);color:var(--accent)}
+.engine-tag.deepagent{background:var(--tool-dim);color:var(--tool)}
+.engine-tag.nanobot{background:var(--ok-dim);color:var(--ok)}
+.engine-tag.openclaw-mini{background:rgba(167,139,250,.15);color:#a78bfa}
+.conv-item .conv-time{font-size:10px;color:var(--dimmer);margin-top:3px;padding-left:0;letter-spacing:0.01em}
+#user-section{padding:14px 18px;border-top:1px solid var(--border);font-size:12px}
+#user-header{display:flex;align-items:center;justify-content:space-between;color:var(--dim)}
+#user-info{display:flex;align-items:center;gap:8px}
+#user-name{color:var(--text2);font-weight:500}
+#logout-btn{background:none;border:1px solid var(--border);color:var(--dim);padding:3px 10px;border-radius:var(--radius-xs);cursor:pointer;font-size:11px;transition:all var(--ease)}
+#logout-btn:hover{border-color:var(--error);color:var(--error)}
+#auth-section{padding:18px 18px;border-top:1px solid var(--border);text-align:center}
+#login-btn{
+  background:linear-gradient(135deg,var(--accent),var(--accent-soft));
+  color:#0c0c0b;border:none;border-radius:var(--radius-sm);padding:9px 28px;
+  cursor:pointer;font-family:var(--font-body);font-size:13px;font-weight:600;
+  transition:all var(--ease);letter-spacing:0.02em;
+  box-shadow:0 2px 12px rgba(212,168,85,0.15);
+}
+#login-btn:hover{filter:brightness(1.15);transform:translateY(-1px);box-shadow:0 6px 24px rgba(212,168,85,0.25)}
+#register-link{display:block;margin-top:10px;color:var(--dim);font-size:12px;cursor:pointer;transition:color var(--ease)}
+#register-link:hover{color:var(--accent)}
+
+/* ========== Auth Modal ========== */
+#auth-modal{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.8);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);align-items:center;justify-content:center;z-index:100}
+#auth-modal.show{display:flex}
+#auth-modal-content{background:var(--surface2);border:1px solid var(--border-light);border-radius:16px;padding:36px;min-width:360px;box-shadow:0 32px 100px rgba(0,0,0,.7),var(--accent-shadow)}
+#auth-modal-content h3{font-family:var(--font-display);font-size:24px;margin-bottom:28px;color:var(--text);text-align:center;font-weight:700;letter-spacing:-0.02em}
+#auth-modal-content input{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px 16px;color:var(--text);font-family:var(--font-body);margin-bottom:12px;font-size:14px;transition:all var(--ease)}
+#auth-modal-content input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-dim),0 0 20px var(--accent-glow)}
+#auth-modal-content input::placeholder{color:var(--dimmer)}
+#auth-error{color:var(--error);font-size:12px;margin-bottom:12px;display:none;padding:8px 14px;background:var(--error-dim);border-radius:var(--radius-xs);border:1px solid rgba(217,85,85,0.15)}
+#auth-error.show{display:block}
+#auth-modal-buttons{display:flex;gap:10px;justify-content:flex-end;margin-top:20px}
+#auth-modal-buttons button{padding:10px 22px;border-radius:var(--radius-sm);font-family:var(--font-body);font-size:13px;cursor:pointer;transition:all var(--ease)}
+#auth-cancel{background:none;border:1px solid var(--border);color:var(--dim)}
+#auth-cancel:hover{border-color:var(--text2);color:var(--text2)}
+#auth-submit{background:linear-gradient(135deg,var(--accent),var(--accent-soft));border:none;color:#0c0c0b;font-weight:600;box-shadow:0 2px 12px rgba(212,168,85,0.2)}
+#auth-submit:hover{filter:brightness(1.15);transform:translateY(-1px)}
+#auth-switch{margin-top:18px;text-align:center;font-size:12px;color:var(--dim)}
+#auth-switch span{color:var(--accent);cursor:pointer}
+#auth-switch span:hover{text-decoration:underline}
+
+/* ========== Main Area ========== */
+#main{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--bg)}
+#header{padding:14px 28px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px;font-size:14px;background:var(--bg)}
+#conv-title{font-family:var(--font-display);font-size:17px;font-weight:700;color:var(--text2);letter-spacing:-0.02em}
+#status{font-size:11px;color:var(--dimmer);margin-left:auto;letter-spacing:0.03em;text-transform:uppercase;font-weight:500}
+#status.connected{color:var(--ok);text-shadow:0 0 8px rgba(106,191,123,0.3)}
+
+/* ========== Messages — 头像 + 时间戳 + 不对称设计 ========== */
+#messages{flex:1;overflow-y:auto;padding:28px 32px;display:flex;flex-direction:column;gap:20px;scroll-behavior:smooth}
+#messages::-webkit-scrollbar{width:5px}
+#messages::-webkit-scrollbar-track{background:transparent}
+#messages::-webkit-scrollbar-thumb{background:var(--border);border-radius:5px}
+#messages::-webkit-scrollbar-thumb:hover{background:var(--border-light)}
+.msg-row{display:flex;gap:12px;max-width:82%;animation:msgIn .3s cubic-bezier(0.16,1,0.3,1) both}
+.msg-row.user{align-self:flex-end;flex-direction:row-reverse}
+.msg-row.assistant{align-self:flex-start}
+@keyframes msgIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.msg-avatar{
+  width:32px;height:32px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;
+  font-size:13px;font-weight:600;font-family:var(--font-body);margin-top:4px;
+}
+.msg-row.user .msg-avatar{background:linear-gradient(135deg,var(--accent),var(--accent-soft));color:#0c0c0b;box-shadow:0 0 12px rgba(212,168,85,0.2)}
+.msg-row.assistant .msg-avatar{background:var(--surface2);color:var(--dim);border:1px solid var(--border)}
+.msg-content{flex:1;min-width:0}
+.msg-meta{display:flex;align-items:center;gap:8px;margin-bottom:4px;font-size:11px;color:var(--dim)}
+.msg-row.user .msg-meta{justify-content:flex-end}
+.msg-sender{font-weight:500;color:var(--text2)}
+.msg-time{letter-spacing:0.02em}
+.msg{max-width:100%;padding:14px 18px;border-radius:var(--radius);font-size:14px;line-height:1.75;word-break:break-word;letter-spacing:0.01em}
+.msg.user{
+  background:linear-gradient(135deg,rgba(212,168,85,0.14),rgba(212,168,85,0.06));
+  border:1px solid rgba(212,168,85,0.20);
+  color:var(--text);
+  border-bottom-right-radius:var(--radius-xs);
+}
+.msg.assistant{
+  background:var(--surface);
+  border:1px solid var(--border);
+  color:var(--text2);
+  border-bottom-left-radius:var(--radius-xs);
+}
+.msg.system{align-self:center;color:var(--dim);font-size:12px;padding:6px 16px;border:none;font-family:var(--font-mono);letter-spacing:0.02em}
+.msg.streaming{
+  border-color:rgba(212,168,85,0.4);
+  box-shadow:0 0 0 1px var(--accent-dim),0 4px 24px var(--accent-glow);
+  animation:streamPulse 2s ease-in-out infinite;
+}
+@keyframes streamPulse{
+  0%,100%{box-shadow:0 0 0 1px var(--accent-dim),0 4px 24px var(--accent-glow)}
+  50%{box-shadow:0 0 0 1px rgba(212,168,85,0.15),0 4px 32px rgba(212,168,85,0.12)}
+}
+.msg.streaming::after{
+  content:'▊';animation:cursorBreathe 1.2s ease-in-out infinite;
+  color:var(--accent);margin-left:2px;font-weight:300;
+}
+@keyframes cursorBreathe{0%,100%{opacity:1}50%{opacity:.3}}
+
+#thinking{display:none;align-self:flex-start;padding:12px 18px;border-radius:var(--radius);background:var(--surface);border:1px solid var(--border);font-size:13px;color:var(--dim);gap:10px;align-items:center}
+#thinking.show{display:flex}
+#thinking .dots span{animation:dotpulse 1.4s infinite;opacity:0;color:var(--accent)}
+#thinking .dots span:nth-child(1){animation-delay:0s}
+#thinking .dots span:nth-child(2){animation-delay:.2s}
+#thinking .dots span:nth-child(3){animation-delay:.4s}
+@keyframes dotpulse{0%,80%,100%{opacity:0}40%{opacity:1}}
+
+/* Markdown in messages */
+.msg-content strong,.msg-content b{color:var(--text);font-weight:600}
+.msg-content em,.msg-content i{color:var(--text2);font-style:italic}
+.msg-content code{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-xs);padding:1px 5px;font-family:var(--font-mono);font-size:12px;color:var(--accent-bright)}
+.msg-content pre{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);padding:14px 16px;margin:8px 0;overflow-x:auto;font-family:var(--font-mono);font-size:12px;line-height:1.6}
+.msg-content pre code{background:transparent;border:none;padding:0;color:var(--text2)}
+.msg-content ul,.msg-content ol{margin:8px 0 8px 18px;color:var(--text2)}
+.msg-content li{margin:4px 0}
+.msg-content a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(212,168,85,0.3)}
+.msg-content a:hover{border-color:var(--accent)}
+.msg-content p{margin:0 0 10px}
+.msg-content p:last-child{margin-bottom:0}
+.msg-content h1,.msg-content h2,.msg-content h3{color:var(--text);font-family:var(--font-display);margin:16px 0 8px;font-weight:600}
+.msg-content h1{font-size:18px}
+.msg-content h2{font-size:16px}
+.msg-content h3{font-size:15px}
+.msg-content hr{border:none;border-top:1px solid var(--border);margin:14px 0}
+
+/* ========== Tool Cards — 更精致 ========== */
+.tool-card{
+  align-self:flex-start;background:var(--surface);
+  border:1px solid var(--border);border-radius:var(--radius);
+  font-size:12px;max-width:72%;min-width:240px;
+  animation:msgIn .3s cubic-bezier(0.16,1,0.3,1) both;
+}
+.tool-header{padding:9px 16px;cursor:pointer;display:flex;align-items:center;gap:8px;color:var(--tool);font-weight:500;min-height:34px;border-bottom:1px solid transparent;transition:all var(--ease);font-family:var(--font-mono);font-size:12px}
+.tool-header:hover{background:var(--tool-dim)}
+.tool-header .arrow{transition:transform .25s var(--ease-spring);font-size:10px;opacity:.4}
+.tool-header.open .arrow{transform:rotate(90deg);opacity:.8}
+.tool-header.open{border-bottom-color:var(--border)}
+.tool-body{padding:10px 16px;display:none;max-height:320px;overflow-y:auto;color:var(--dim);white-space:pre-wrap;word-break:break-all;font-family:var(--font-mono);font-size:11px;line-height:1.65;background:var(--bg)}
+.tool-body.open{display:block}
+.tool-ok{color:var(--ok);font-size:10px;margin-left:auto;font-weight:600;letter-spacing:0.05em}
+.tool-fail{color:var(--error);font-size:10px;margin-left:auto;font-weight:600;letter-spacing:0.05em}
+.error-msg{color:var(--error);font-size:13px;padding:12px 18px;background:var(--error-dim);border:1px solid rgba(217,85,85,0.18);border-radius:var(--radius);align-self:flex-start;max-width:72%;animation:msgIn .3s cubic-bezier(0.16,1,0.3,1) both}
+
+/* ========== Skeleton Loading ========== */
+.skeleton{position:relative;overflow:hidden}
+.skeleton::after{
+  content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent 0%,rgba(255,255,255,0.04) 50%,transparent 100%);
+  animation:skeletonShine 1.6s ease-in-out infinite;transform:translateX(-100%);
+}
+@keyframes skeletonShine{to{transform:translateX(100%)}}
+.skeleton-msg-row{display:flex;gap:12px;max-width:82%;margin-bottom:20px}
+.skeleton-avatar{width:32px;height:32px;border-radius:50%;background:var(--surface2);flex-shrink:0}
+.skeleton-bubble{flex:1;height:64px;background:var(--surface);border-radius:var(--radius);border:1px solid var(--border)}
+.skeleton-sidebar{width:100%;height:40px;background:var(--surface);border-radius:var(--radius-sm);margin-bottom:8px}
+
+/* ========== Input Area — 金色聚焦光环 ========== */
+#input-area{padding:18px 32px 24px;border-top:1px solid var(--border);display:flex;gap:12px;align-items:flex-end;background:var(--bg);position:relative}
+#input-area::before{
+  content:'';position:absolute;top:-1px;left:32px;right:32px;height:1px;
+  background:linear-gradient(90deg,transparent,var(--accent-dim),transparent);
+  pointer-events:none;
+}
+#input{
+  flex:1;background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius);padding:12px 18px;color:var(--text);
+  font-family:var(--font-body);font-size:14px;outline:none;resize:none;
+  transition:all var(--ease);line-height:1.5;min-height:46px;max-height:120px;
+}
+#input:focus{
+  border-color:var(--accent);
+  box-shadow:0 0 0 3px var(--accent-dim),0 0 24px var(--accent-glow);
+}
+#input:disabled{opacity:.35}
+#input::placeholder{color:var(--dimmer);font-weight:300}
+#send{
+  background:linear-gradient(135deg,var(--accent),var(--accent-soft));
+  color:#0c0c0b;border:none;border-radius:var(--radius);padding:12px 28px;
+  font-family:var(--font-body);font-weight:600;cursor:pointer;font-size:13px;
+  transition:all var(--ease);white-space:nowrap;letter-spacing:0.02em;
+  box-shadow:0 2px 12px rgba(212,168,85,0.15);
+}
+#send:disabled{opacity:.2;cursor:not-allowed;transform:none;box-shadow:none}
+#send:hover:not(:disabled){filter:brightness(1.15);transform:translateY(-1px);box-shadow:0 6px 24px rgba(212,168,85,0.3)}
+#stop-btn{
+  background:var(--error-dim);border:1px solid rgba(217,85,85,0.25);
+  color:var(--error);border-radius:var(--radius);padding:12px 24px;
+  font-family:var(--font-body);font-weight:600;cursor:pointer;font-size:13px;
+  transition:all var(--ease);white-space:nowrap;
+}
+#stop-btn:hover{background:rgba(217,85,85,0.15);border-color:rgba(217,85,85,0.35)}
+
+/* ========== Settings Modal ========== */
+#settings-btn{background:none;border:1px solid var(--border);color:var(--dim);padding:3px 10px;border-radius:var(--radius-xs);cursor:pointer;font-size:11px;transition:all var(--ease)}
+#settings-btn:hover{border-color:var(--accent);color:var(--accent)}
+#settings-modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.8);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);align-items:center;justify-content:center;z-index:100}
+#settings-modal.show{display:flex}
+#settings-content{background:var(--surface2);border:1px solid var(--border-light);border-radius:16px;width:720px;max-width:92vw;max-height:88vh;display:flex;flex-direction:column;box-shadow:0 32px 100px rgba(0,0,0,.7)}
+#settings-head{padding:18px 22px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:14px}
+#settings-head h3{font-family:var(--font-display);font-size:17px;color:var(--text);letter-spacing:-0.02em;font-weight:700}
+.settings-tabs{display:flex;gap:0;margin-left:auto}
+.s-tab{background:none;border:none;color:var(--dim);padding:6px 14px;cursor:pointer;font-family:var(--font-body);font-size:12px;font-weight:500;border-bottom:2px solid transparent;transition:all var(--ease)}
+.s-tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+.s-tab:hover:not(.active){color:var(--text2)}
+#settings-close{background:none;border:none;color:var(--dim);font-size:22px;cursor:pointer;transition:color var(--ease);line-height:1}
+#settings-close:hover{color:var(--error)}
+#settings-body{flex:1;overflow-y:auto;padding:22px}
+.s-section{display:none}
+.s-section.active{display:block}
+.cfg-row{margin-bottom:22px}
+.cfg-row label{font-size:11px;color:var(--dim);display:block;margin-bottom:6px;letter-spacing:0.02em}
+.cfg-row label strong{color:var(--text2);font-size:13px;margin-right:8px;font-weight:500}
+.cfg-row textarea{width:100%;min-height:100px;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px;color:var(--text);font-family:var(--font-mono);font-size:12px;resize:vertical;outline:none;transition:all var(--ease);line-height:1.6}
+.cfg-row textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-dim)}
+.cfg-row .row-actions{margin-top:6px;display:flex;gap:8px;align-items:center}
+.mini-btn{background:none;border:1px solid var(--border);color:var(--dim);padding:4px 12px;border-radius:var(--radius-xs);cursor:pointer;font-family:var(--font-body);font-size:11px;font-weight:500;transition:all var(--ease)}
+.mini-btn:hover{border-color:var(--accent);color:var(--accent)}
+.mini-btn.primary{background:linear-gradient(135deg,var(--accent),var(--accent-soft));border-color:var(--accent);color:#0c0c0b;font-weight:600}
+.mini-btn.primary:hover{filter:brightness(1.15)}
+.mini-btn.danger:hover{border-color:var(--error);color:var(--error)}
+.cfg-status{font-size:11px;color:var(--dim);margin-left:auto}
+.cfg-status.ok{color:var(--ok)}
+.cfg-status.err{color:var(--error)}
+.skill-item{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);margin-bottom:6px;cursor:pointer;transition:all var(--ease)}
+.skill-item:hover{border-color:var(--accent);background:var(--accent-dim)}
+.skill-item .sk-name{font-size:13px;font-weight:600;color:var(--text2);font-family:var(--font-mono)}
+.skill-item .sk-desc{font-size:12px;color:var(--dim);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.skill-item .sk-src{font-size:9px;padding:2px 7px;border-radius:var(--radius-xs);font-weight:600;letter-spacing:0.03em;text-transform:uppercase}
+.skill-item .sk-src.system{background:var(--tool-dim);color:var(--tool)}
+.skill-item .sk-src.user{background:var(--accent-dim);color:var(--accent)}
+#skill-edit{display:none;border-top:1px dashed var(--border);padding-top:14px;margin-top:14px}
+#skill-edit.show{display:block}
+#skill-edit input{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);padding:8px 14px;color:var(--text);font-family:var(--font-body);font-size:13px;outline:none;margin-bottom:8px;transition:all var(--ease)}
+#skill-edit input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-dim)}
+#skill-edit textarea{width:100%;min-height:220px;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px;color:var(--text);font-family:var(--font-mono);font-size:12px;resize:vertical;outline:none;transition:all var(--ease);line-height:1.6}
+#skill-edit textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-dim)}
+.empty{text-align:center;color:var(--dim);font-size:13px;padding:28px;letter-spacing:0.01em}
+
+/* ========== Thinking Toggle ========== */
+#thinking-toggle{background:none;border:1px solid var(--border);color:var(--dim);padding:4px 12px;border-radius:var(--radius-xs);cursor:pointer;font-size:11px;font-family:var(--font-body);display:flex;align-items:center;gap:5px;transition:all var(--ease);font-weight:500}
+#thinking-toggle:hover{border-color:var(--accent);color:var(--accent)}
+#thinking-toggle.on{border-color:var(--accent);color:var(--accent);background:var(--accent-dim);box-shadow:0 0 12px var(--accent-glow)}
+
+/* ========== Thinking Block ========== */
+.msg.thinking{align-self:flex-start;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);font-size:12px;color:var(--dim);max-width:72%;overflow:hidden;animation:msgIn .3s cubic-bezier(0.16,1,0.3,1) both}
+.msg.thinking .thinking-head{padding:8px 16px;cursor:pointer;display:flex;align-items:center;gap:8px;color:var(--dim);font-weight:500;border-bottom:1px solid transparent;transition:all var(--ease);font-family:var(--font-mono);font-size:12px}
+.msg.thinking .thinking-head:hover{background:var(--accent-dim);color:var(--text2)}
+.msg.thinking .thinking-head .arrow{transition:transform .25s var(--ease-spring);font-size:10px;opacity:.4}
+.msg.thinking.open .thinking-head{border-bottom-color:var(--border)}
+.msg.thinking.open .thinking-head .arrow{transform:rotate(90deg);opacity:.8}
+.msg.thinking .thinking-body{display:none;padding:10px 16px;white-space:pre-wrap;word-break:break-word;line-height:1.65;color:var(--dim);max-height:300px;overflow-y:auto;font-size:12px}
+.msg.thinking.open .thinking-body{display:block}
+
+/* ========== Empty State — 品牌瞬间 + 能力卡片 ========== */
+.empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;gap:28px;padding:60px 40px;text-align:center;opacity:0;animation:fadeIn .8s cubic-bezier(0.16,1,0.3,1) forwards}
+.empty-state .empty-logo{
+  font-family:var(--font-display);font-size:64px;
+  font-weight:700;letter-spacing:-0.04em;
+  background:linear-gradient(135deg,var(--accent-bright),var(--accent),var(--accent-soft));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  background-clip:text;
+  filter:drop-shadow(0 0 32px rgba(212,168,85,0.18));
+}
+.empty-state .empty-tagline{color:var(--dim);font-size:13px;max-width:380px;line-height:1.7;font-weight:300;letter-spacing:0.01em}
+.empty-suggestions{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;max-width:560px}
+.empty-suggestion{
+  background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+  padding:12px 16px;font-size:13px;color:var(--text2);cursor:pointer;
+  transition:all var(--ease);text-align:left;min-width:200px;max-width:260px;
+}
+.empty-suggestion:hover{border-color:var(--accent);background:var(--accent-dim);transform:translateY(-1px)}
+.empty-suggestion .sugg-title{color:var(--accent);font-weight:500;margin-bottom:4px;font-size:12px}
+.empty-suggestion .sugg-desc{color:var(--dim);font-size:12px;line-height:1.5}
+@keyframes fadeIn{to{opacity:1}}
+
+/* ========== Ripple Click Feedback ========== */
+.ripple{position:relative;overflow:hidden}
+.ripple::after{
+  content:'';position:absolute;border-radius:50%;background:rgba(212,168,85,0.2);
+  transform:scale(0);animation:ripple .5s ease-out;pointer-events:none;
+}
+@keyframes ripple{to{transform:scale(4);opacity:0}}
+
+::selection{background:rgba(212,168,85,0.25);color:var(--text)}
+</style>
+</head>
+<body>
+<div id="sidebar">
+  <div id="sidebar-header">
+    <h1>
+      <svg class="logo-mark" viewBox="0 0 32 32">
+        <defs><linearGradient id="logoGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" style="stop-color:var(--accent-bright)"/>
+          <stop offset="100%" style="stop-color:var(--accent-soft)"/>
+        </linearGradient></defs>
+        <path d="M16 2L28 9v14L16 30 4 23V9L16 2z" fill="none" stroke="url(#logoGrad)" stroke-width="2.5" stroke-linejoin="round"/>
+        <path d="M16 8v8l6-3.5M16 16l-6 3.5M16 16v8" stroke="url(#logoGrad)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      </svg>
+      <span>agentdock</span>
+    </h1>
+    <div class="new-chat-wrap"><button id="new-chat" class="ripple">+ New</button>
+      <div id="engine-menu">
+        <div class="engine-option" data-engine="claude-sdk"><span class="engine-dot"></span>Claude Agent SDK</div>
+        <div class="engine-option" data-engine="deepagent"><span class="engine-dot"></span>DeepAgent</div>
+        <div class="engine-option" data-engine="nanobot"><span class="engine-dot"></span>Nanobot</div>
+        <div class="engine-option" data-engine="openclaw-mini"><span class="engine-dot"></span>OpenClaw Mini</div>
+      </div>
+    </div>
+  </div>
+  <div id="sidebar-search">
+    <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
+    </svg>
+    <input type="text" id="conv-search" placeholder="搜索会话..." />
+  </div>
+  <div id="conv-list"></div>
+  <div id="user-section" style="display:none">
+    <div id="user-header">
+      <span>当前用户</span>
+      <div id="user-info">
+        <span id="user-name"></span>
+        <button id="settings-btn" class="ripple" title="Agent 配置">⚙</button>
+        <button id="logout-btn" class="ripple">退出</button>
+      </div>
+    </div>
+  </div>
+  <div id="auth-section">
+    <button id="login-btn" class="ripple">登录</button>
+    <span id="register-link">没有账号？注册</span>
+  </div>
+</div>
+
+<div id="auth-modal">
+  <div id="auth-modal-content">
+    <h3 id="auth-title">登录</h3>
+    <div id="auth-error"></div>
+    <input id="auth-name" placeholder="用户名" maxlength="20" />
+    <input id="auth-password" type="password" placeholder="password" maxlength="50" />
+    <div id="auth-modal-buttons">
+      <button id="auth-cancel" class="ripple">取消</button>
+      <button id="auth-submit" class="ripple">登录</button>
+    </div>
+    <div id="auth-switch">没有账号？<span id="auth-toggle">注册</span></div>
+  </div>
+</div>
+
+<div id="settings-modal">
+  <div id="settings-content">
+    <div id="settings-head">
+      <h3>Agent 配置</h3>
+      <div class="settings-tabs">
+        <button class="s-tab active" data-tab="config">基础</button>
+        <button class="s-tab" data-tab="skills">技能</button>
+      </div>
+      <button id="settings-close" class="ripple">×</button>
+    </div>
+    <div id="settings-body">
+      <div id="s-section-config" class="s-section active"></div>
+      <div id="s-section-skills" class="s-section">
+        <div style="display:flex;gap:8px;margin-bottom:10px">
+          <button class="mini-btn primary" id="skill-new">+ 新建技能</button>
+          <span class="cfg-status" id="skills-status"></span>
+        </div>
+        <div id="skills-list"></div>
+        <div id="skill-edit">
+          <input id="skill-edit-name" placeholder="技能名（小写字母+连字符，如 my-helper）" />
+          <textarea id="skill-edit-content" placeholder="---&#10;name: my-helper&#10;description: 描述这个技能干什么以及什么时候用&#10;---&#10;&#10;# 技能说明..."></textarea>
+          <div class="row-actions" style="margin-top:6px">
+            <button class="mini-btn primary" id="skill-save">保存</button>
+            <button class="mini-btn" id="skill-cancel">取消</button>
+            <span class="cfg-status" id="skill-edit-status"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="main">
+  <div id="header">
+    <span id="conv-title">新会话</span>
+    <button id="thinking-toggle" class="ripple" title="开启后展示模型推理过程">
+      <span id="thinking-toggle-icon">💭</span>
+      <span id="thinking-toggle-text">思考</span>
+    </button>
+    <span id="status">连接中...</span>
+  </div>
+  <div id="messages">
+    <div class="empty-state">
+      <div class="empty-logo">agentdock</div>
+      <div class="empty-tagline">
+        一个对话式的 Agent 工作台。连接 Claude Agent SDK、DeepAgent 或 Nanobot，<br/>让 AI 在隔离的容器环境中读写代码、执行命令、完成任务。
+      </div>
+      <div class="empty-suggestions">
+        <div class="empty-suggestion" data-prompt="帮我分析这个项目的代码结构">
+          <div class="sugg-title">📁 分析项目结构</div>
+          <div class="sugg-desc">让 Agent 梳理代码库、识别关键模块和依赖关系</div>
+        </div>
+        <div class="empty-suggestion" data-prompt="帮我实现一个新功能，先写设计思路再动手">
+          <div class="sugg-title">✨ 实现新功能</div>
+          <div class="sugg-desc">从设计到代码，Agent 在沙箱中完成端到端开发</div>
+        </div>
+        <div class="empty-suggestion" data-prompt="帮我review最近的代码改动，找出潜在问题">
+          <div class="sugg-title">🔍 Code Review</div>
+          <div class="sugg-desc">用 Agent 审查代码，发现 bug、性能问题和安全漏洞</div>
+        </div>
+        <div class="empty-suggestion" data-prompt="帮我写一段测试用例，覆盖主要边界条件">
+          <div class="sugg-title">🧪 生成测试</div>
+          <div class="sugg-desc">自动生成单元测试和边界条件覆盖</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="input-area">
+    <input id="input" placeholder="说点什么..." disabled autofocus />
+    <button id="stop-btn" class="ripple" style="display:none">停止</button>
+    <button id="send" class="ripple" disabled>发送</button>
+  </div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const messages = $('#messages');
+const input = $('#input');
+const sendBtn = $('#send');
+const stopBtn = $('#stop-btn');
+const statusEl = $('#status');
+const convList = $('#conv-list');
+const convTitle = $('#conv-title');
+const newChatBtn = $('#new-chat');
+const engineMenu = $('#engine-menu');
+const convSearch = $('#conv-search');
+
+let ws = null;
+let conversationId = null;
+let currentEngine = 'claude-sdk';
+let currentUser = null;
+let authToken = localStorage.getItem('token');
+let thinkingEnabled = false;
+let currentThinkingEl = null;
+let currentThinkingText = '';
+let currentAssistantEl = null;
+let currentAssistantText = '';
+let receivedChunk = false;
+let allConversations = [];
+const thinkingEl = document.createElement('div');
+thinkingEl.id = 'thinking';
+thinkingEl.innerHTML = '思考中<span class="dots"><span>.</span><span>.</span><span>.</span></span>';
+
+const userSection = $('#user-section');
+const authSection = $('#auth-section');
+const userNameEl = $('#user-name');
+const logoutBtn = $('#logout-btn');
+const loginBtn = $('#login-btn');
+const registerLink = $('#register-link');
+const authModal = $('#auth-modal');
+const authTitle = $('#auth-title');
+const authError = $('#auth-error');
+const authNameInput = $('#auth-name');
+const authpasswordInput = $('#auth-password');
+const authCancelBtn = $('#auth-cancel');
+const authSubmitBtn = $('#auth-submit');
+const authToggle = $('#auth-toggle');
+let isLoginMode = true;
+
+function updateAuthUI() {
+  if (currentUser) {
+    userSection.style.display = 'block';
+    authSection.style.display = 'none';
+    userNameEl.textContent = currentUser.name;
+  } else {
+    userSection.style.display = 'none';
+    authSection.style.display = 'block';
+  }
+}
+
+async function checkAuth() {
+  if (!authToken) {
+    currentUser = null;
+    updateAuthUI();
+    return;
+  }
+  try {
+    const res = await fetch('/api/auth/me', {
+      headers: { 'Authorization': `Bearer ${authToken}` }
+    });
+    if (res.ok) {
+      currentUser = await res.json();
+      updateAuthUI();
+      loadConversations();
+    } else {
+      localStorage.removeItem('token');
+      authToken = null;
+      currentUser = null;
+      updateAuthUI();
+    }
+  } catch {
+    currentUser = null;
+    updateAuthUI();
+  }
+}
+
+function showAuthModal(login = true) {
+  isLoginMode = login;
+  authTitle.textContent = login ? '登录' : '注册';
+  authSubmitBtn.textContent = login ? '登录' : '注册';
+  authError.classList.remove('show');
+  authError.textContent = '';
+  authNameInput.value = '';
+  authpasswordInput.value = '';
+  authModal.classList.add('show');
+  authNameInput.focus();
+}
+function hideAuthModal() { authModal.classList.remove('show'); }
+function showAuthError(msg) {
+  authError.textContent = msg;
+  authError.classList.add('show');
+}
+
+loginBtn.onclick = () => showAuthModal(true);
+registerLink.onclick = () => showAuthModal(false);
+authToggle.onclick = () => showAuthModal(!isLoginMode);
+authCancelBtn.onclick = hideAuthModal;
+authModal.onclick = (e) => { if (e.target === authModal) hideAuthModal(); };
+
+authSubmitBtn.onclick = async () => {
+  const name = authNameInput.value.trim();
+  const password = authpasswordInput.value;
+  if (!name || !password) { showAuthError('请填写用户名和密码'); return; }
+  if (password.length < 6) { showAuthError('密码至少6位'); return; }
+  const endpoint = isLoginMode ? '/api/auth/login' : '/api/auth/register';
+  try {
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, password })
+    });
+    const data = await res.json();
+    if (res.ok) {
+      authToken = data.token;
+      currentUser = data.user;
+      localStorage.setItem('token', authToken);
+      hideAuthModal();
+      updateAuthUI();
+      newChat(currentEngine);
+    } else {
+      showAuthError(data.error || '操作失败');
+    }
+  } catch { showAuthError('网络错误'); }
+};
+
+authNameInput.onkeydown = (e) => { if (e.key === 'Enter') authpasswordInput.focus(); };
+authpasswordInput.onkeydown = (e) => {
+  if (e.key === 'Enter') authSubmitBtn.click();
+  if (e.key === 'Escape') hideAuthModal();
+};
+
+logoutBtn.onclick = () => {
+  localStorage.removeItem('token');
+  authToken = null;
+  currentUser = null;
+  updateAuthUI();
+  convList.innerHTML = '';
+  messages.innerHTML = '';
+  conversationId = null;
+  convTitle.textContent = '新会话';
+  showEmptyState();
+};
+
+function showEmptyState() {
+  messages.innerHTML = `
+    <div class="empty-state">
+      <div class="empty-logo">agentdock</div>
+      <div class="empty-tagline">
+        一个对话式的 Agent 工作台。连接 Claude Agent SDK、DeepAgent 或 Nanobot，
+        <br/>让 AI 在隔离的容器环境中读写代码、执行命令、完成任务。
+      </div>
+      <div class="empty-suggestions">
+        <div class="empty-suggestion" data-prompt="帮我分析这个项目的代码结构">
+          <div class="sugg-title">📁 分析项目结构</div>
+          <div class="sugg-desc">让 Agent 梳理代码库、识别关键模块和依赖关系</div>
+        </div>
+        <div class="empty-suggestion" data-prompt="帮我实现一个新功能，先写设计思路再动手">
+          <div class="sugg-title">✨ 实现新功能</div>
+          <div class="sugg-desc">从设计到代码，Agent 在沙箱中完成端到端开发</div>
+        </div>
+        <div class="empty-suggestion" data-prompt="帮我review最近的代码改动，找出潜在问题">
+          <div class="sugg-title">🔍 Code Review</div>
+          <div class="sugg-desc">用 Agent 审查代码，发现 bug、性能问题和安全漏洞</div>
+        </div>
+        <div class="empty-suggestion" data-prompt="帮我写一段测试用例，覆盖主要边界条件">
+          <div class="sugg-title">🧪 生成测试</div>
+          <div class="sugg-desc">自动生成单元测试和边界条件覆盖</div>
+        </div>
+      </div>
+    </div>`;
+  bindEmptySuggestions();
+}
+
+function bindEmptySuggestions() {
+  document.querySelectorAll('.empty-suggestion').forEach(el => {
+    el.onclick = () => {
+      input.value = el.dataset.prompt;
+      input.focus();
+      if (!currentUser) showAuthModal(true);
+    };
+  });
+}
+
+function clearEmptyState() {
+  const es = messages.querySelector('.empty-state');
+  if (es) es.remove();
+}
+
+function showThinking() {
+  clearEmptyState();
+  thinkingEl.classList.add('show');
+  messages.appendChild(thinkingEl);
+  messages.scrollTop = messages.scrollHeight;
+}
+function hideThinking() { thinkingEl.classList.remove('show'); }
+
+function formatTime(ts) {
+  if (!ts) return '';
+  const d = new Date(ts);
+  if (isNaN(d)) return ts;
+  return d.toLocaleString('zh-CN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+function groupDate(ts) {
+  if (!ts) return '更早';
+  const d = new Date(ts);
+  if (isNaN(d)) return '更早';
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const startOfYesterday = new Date(startOfToday); startOfYesterday.setDate(startOfYesterday.getDate() - 1);
+  const t = d.getTime();
+  if (t >= startOfToday.getTime()) return '今天';
+  if (t >= startOfYesterday.getTime()) return '昨天';
+  return '更早';
+}
+
+function renderMarkdown(text) {
+  if (!text) return '';
+  let html = text
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/```([\s\S]*?)```/g, (m, code) => `<pre><code>${code.trim()}</code></pre>`)
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*(.+?)\*/g, '<em>$1</em>')
+    .replace(/^### (.+)$/gm, '<h3>$1</h3>')
+    .replace(/^## (.+)$/gm, '<h2>$1</h2>')
+    .replace(/^# (.+)$/gm, '<h1>$1</h1>')
+    .replace(/^- (.+)$/gm, '<li>$1</li>')
+    .replace(/(^<li>[\s\S]*?)(?=\n\n|\n<h|\n<p|$)/g, (m) => `<ul>${m.split('\n').join('')}</ul>`)
+    .replace(/\n{2,}/g, '</p><p>')
+    .replace(/\n/g, '<br/>');
+  return `<p>${html}</p>`;
+}
+
+async function loadConversations() {
+  if (!currentUser) return;
+  try {
+    const res = await fetch('/api/conversations', {
+      headers: { 'Authorization': `Bearer ${authToken}` }
+    });
+    const convs = await res.json();
+    allConversations = convs;
+    renderConversationList(convs);
+  } catch {}
+}
+
+function renderConversationList(convs) {
+  const filter = convSearch.value.toLowerCase().trim();
+  let filtered = convs;
+  if (filter) {
+    filtered = convs.filter(c => (c.first_msg || c.id).toLowerCase().includes(filter));
+  }
+  convList.innerHTML = '';
+  if (filtered.length === 0) {
+    convList.innerHTML = '<div class="empty">没有会话</div>';
+    return;
+  }
+  const groups = { '今天': [], '昨天': [], '更早': [] };
+  for (const c of filtered) {
+    const g = groupDate(c.created_at);
+    groups[g].push(c);
+  }
+  for (const g of ['今天', '昨天', '更早']) {
+    const list = groups[g];
+    if (list.length === 0) continue;
+    const groupEl = document.createElement('div');
+    groupEl.className = 'conv-group';
+    groupEl.innerHTML = `<div class="conv-group-title">${g}</div>`;
+    for (const c of list) {
+      const el = document.createElement('div');
+      el.className = 'conv-item' + (c.id === conversationId ? ' active' : '');
+      el.dataset.id = c.id;
+      const label = c.first_msg || c.id.slice(0, 8);
+      const ENGINE_LABELS = {'claude-sdk':'Claude','deepagent':'DeepAgent','nanobot':'Nanobot','openclaw-mini':'OpenClaw Mini'};
+      const engineTag = c.engine && ENGINE_LABELS[c.engine]
+        ? `<span class="engine-tag ${c.engine}">${ENGINE_LABELS[c.engine]}</span>`
+        : '';
+      el.innerHTML = `<div class="conv-row"><span class="conv-text">${escHtml(label)}</span>${engineTag}<span class="del-btn" data-del="${c.id}">&times;</span></div><div class="conv-time">${formatTime(c.created_at)}</div>`;
+      el.querySelector('.del-btn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (confirm('删除此会话？')) {
+          fetch(`/api/conversations/${c.id}`, { method: 'DELETE' }).then(() => {
+            if (conversationId === c.id) { conversationId = null; newChat('claude-sdk'); }
+            else loadConversations();
+          });
+        }
+      });
+      el.onclick = () => switchConversation(c.id);
+      groupEl.appendChild(el);
+    }
+    convList.appendChild(groupEl);
+  }
+}
+
+convSearch.oninput = () => renderConversationList(allConversations);
+
+async function switchConversation(id) {
+  conversationId = id;
+  convTitle.textContent = 'Chat ' + id.slice(0, 8);
+  convList.querySelectorAll('.conv-item').forEach(el => {
+    el.classList.toggle('active', el.dataset.id === id);
+  });
+  messages.innerHTML = '';
+  try {
+    const res = await fetch(`/api/conversations/${id}/messages`);
+    const msgs = await res.json();
+    const seen = new Set();
+    for (const m of msgs) {
+      const key = `${m.role}-${m.kind}-${m.timestamp}-${m.content}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      if (m.kind === 'chat' && m.role === 'user') addMsg('user', m.content, m.timestamp);
+      else if (m.kind === 'chat' && m.role === 'assistant') addMsg('assistant', m.content, m.timestamp);
+      else if (m.kind === 'tool_call') addToolCard(m.tool_name, JSON.parse(m.tool_arguments || '{}'), '');
+      else if (m.kind === 'tool_result') updateToolResult('', m.tool_ok, m.tool_result);
+      else if (m.kind === 'system') addSystem(m.content);
+    }
+  } catch {}
+  reconnectWS();
+}
+
+function newChat(selectedEngine) {
+  conversationId = null;
+  currentEngine = selectedEngine || 'claude-sdk';
+  convTitle.textContent = '新会话';
+  showEmptyState();
+  currentAssistantEl = null;
+  currentAssistantText = '';
+  receivedChunk = false;
+  reconnectWS();
+}
+
+newChatBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  engineMenu.classList.toggle('show');
+});
+document.querySelectorAll('.engine-option').forEach(opt => {
+  opt.addEventListener('click', (e) => {
+    e.stopPropagation();
+    engineMenu.classList.remove('show');
+    newChat(opt.dataset.engine);
+  });
+});
+document.addEventListener('click', () => { engineMenu.classList.remove('show'); });
+
+function escHtml(s) {
+  if (s === undefined || s === null) return '';
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function reconnectWS() {
+  if (ws) { ws.onclose = null; ws.close(); }
+  connect();
+}
+function connect() {
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  ws = new WebSocket(`${proto}//${location.host}/ws`);
+  ws.onopen = () => {
+    statusEl.textContent = '已连接';
+    statusEl.className = 'connected';
+    input.disabled = false;
+    sendBtn.disabled = false;
+    ws.send(JSON.stringify({
+      type: 'init',
+      conversationId,
+      engine: currentEngine,
+      userId: currentUser?.id,
+      token: authToken,
+      thinking: thinkingEnabled,
+    }));
+  };
+  ws.onmessage = (e) => {
+    const msg = JSON.parse(e.data);
+    handleEvent(msg);
+  };
+  ws.onclose = () => {
+    statusEl.textContent = '已断开';
+    statusEl.className = '';
+    input.disabled = true;
+    sendBtn.disabled = true;
+    setTimeout(connect, 3000);
+  };
+  ws.onerror = () => {};
+}
+
+function handleEvent(msg) {
+  switch (msg.type) {
+    case 'session_init':
+      if (msg.conversationId) {
+        conversationId = msg.conversationId;
+        if (msg.engine) currentEngine = msg.engine;
+        convTitle.textContent = 'Chat ' + conversationId.slice(0, 8);
+        loadConversations();
+        loadThinkingForConv();
+      }
+      if (msg.model && !receivedChunk) addSystem(`model: ${msg.model}`);
+      break;
+    case 'assistant_chunk':
+      hideThinking();
+      if (currentThinkingEl) { currentThinkingEl = null; currentThinkingText = ''; }
+      receivedChunk = true;
+      if (!currentAssistantEl) {
+        currentAssistantEl = addMsg('assistant', '');
+        currentAssistantEl.classList.add('streaming');
+      }
+      currentAssistantText += msg.content;
+      currentAssistantEl.textContent = currentAssistantText;
+      messages.scrollTop = messages.scrollHeight;
+      break;
+    case 'assistant_thinking_chunk':
+      if (!thinkingEnabled) break;
+      hideThinking();
+      if (!currentThinkingEl) currentThinkingEl = addThinkingBlock();
+      currentThinkingText += msg.content;
+      const body = currentThinkingEl.querySelector('.thinking-body');
+      if (body) body.textContent = currentThinkingText;
+      messages.scrollTop = messages.scrollHeight;
+      break;
+    case 'assistant_final':
+      hideThinking();
+      if (currentAssistantEl) {
+        currentAssistantEl.classList.remove('streaming');
+        if (msg.content && !receivedChunk) currentAssistantEl.textContent = msg.content;
+      } else if (msg.content && !receivedChunk) {
+        addMsg('assistant', msg.content);
+      }
+      currentAssistantEl = null;
+      currentAssistantText = '';
+      receivedChunk = false;
+      finishStreaming();
+      loadConversations();
+      break;
+    case 'tool_call':
+      hideThinking();
+      finishStreaming();
+      addToolCard(msg.name, msg.arguments, msg.requestId);
+      break;
+    case 'tool_result':
+      updateToolResult(msg.requestId, msg.ok, msg.result);
+      break;
+    case 'error':
+      hideThinking();
+      finishStreaming();
+      addError(msg.message);
+      break;
+  }
+}
+
+function finishStreaming() {
+  if (currentAssistantEl) {
+    currentAssistantEl.classList.remove('streaming');
+    currentAssistantEl = null;
+    currentAssistantText = '';
+    receivedChunk = false;
+  }
+  input.disabled = false;
+  sendBtn.disabled = false;
+  sendBtn.style.display = '';
+  stopBtn.style.display = 'none';
+  input.focus();
+}
+
+function getInitial(name) {
+  if (!name) return '?';
+  return name.slice(0, 1).toUpperCase();
+}
+
+function addMsg(role, text, timestamp) {
+  clearEmptyState();
+  const row = document.createElement('div');
+  row.className = `msg-row ${role}`;
+  const initial = role === 'user' ? getInitial(currentUser?.name || 'You') : 'A';
+  const avatar = document.createElement('div');
+  avatar.className = 'msg-avatar';
+  avatar.textContent = initial;
+  const content = document.createElement('div');
+  content.className = 'msg-content';
+  const meta = document.createElement('div');
+  meta.className = 'msg-meta';
+  meta.innerHTML = `<span class="msg-sender">${role === 'user' ? '你' : 'Assistant'}</span><span class="msg-time">${formatTime(timestamp)}</span>`;
+  const bubble = document.createElement('div');
+  bubble.className = `msg ${role}`;
+  if (role === 'assistant' && text) {
+    bubble.innerHTML = renderMarkdown(text);
+  } else {
+    bubble.textContent = text;
+  }
+  content.appendChild(meta);
+  content.appendChild(bubble);
+  row.appendChild(avatar);
+  row.appendChild(content);
+  messages.appendChild(row);
+  messages.scrollTop = messages.scrollHeight;
+  return bubble;
+}
+
+function addSystem(text) {
+  clearEmptyState();
+  const el = document.createElement('div');
+  el.className = 'msg system';
+  el.textContent = text;
+  messages.appendChild(el);
+  messages.scrollTop = messages.scrollHeight;
+  return el;
+}
+
+function addError(text) {
+  clearEmptyState();
+  const el = document.createElement('div');
+  el.className = 'error-msg';
+  el.textContent = `[错误] ${text}`;
+  messages.appendChild(el);
+  messages.scrollTop = messages.scrollHeight;
+}
+
+function addToolCard(name, args, requestId) {
+  clearEmptyState();
+  const card = document.createElement('div');
+  card.className = 'tool-card';
+  card.dataset.requestId = requestId;
+  const summary = getToolSummary(name, args);
+  const header = document.createElement('div');
+  header.className = 'tool-header';
+  header.innerHTML = `<span class="arrow">▶</span> <span>${escHtml(name)}</span> <span style="color:var(--dim);font-weight:400">${escHtml(summary)}</span> <span class="tool-ok" style="display:none">✓</span><span class="tool-fail" style="display:none">✗</span>`;
+  const body = document.createElement('div');
+  body.className = 'tool-body open';
+  body.textContent = JSON.stringify(args, null, 2);
+  header.onclick = () => {
+    header.classList.toggle('open');
+    body.classList.toggle('open');
+  };
+  card.appendChild(header);
+  card.appendChild(body);
+  messages.appendChild(card);
+  messages.scrollTop = messages.scrollHeight;
+}
+
+function getToolSummary(name, args) {
+  if (!args) return '';
+  if (name === 'Read' && args.file_path) return args.file_path.split('/').pop();
+  if (name === 'Write' && args.file_path) return args.file_path.split('/').pop();
+  if (name === 'Edit' && args.file_path) return args.file_path.split('/').pop();
+  if (name === 'Bash' && args.command) return args.command.slice(0, 40);
+  if (name === 'Glob' && args.pattern) return args.pattern;
+  if (name === 'Grep' && args.pattern) return args.pattern;
+  return '';
+}
+
+function updateToolResult(requestId, ok, result) {
+  const card = requestId
+    ? document.querySelector(`.tool-card[data-request-id="${requestId}"]`)
+    : document.querySelector('.tool-card:last-child');
+  if (!card) return;
+  const okEl = card.querySelector('.tool-ok');
+  const failEl = card.querySelector('.tool-fail');
+  if (ok) { okEl.style.display = ''; failEl.style.display = 'none'; }
+  else { failEl.style.display = ''; okEl.style.display = 'none'; }
+  const body = card.querySelector('.tool-body');
+  if (result) body.textContent = result.slice(0, 2000);
+}
+
+function sendMessage() {
+  const text = input.value.trim();
+  if (!text || !ws || ws.readyState !== WebSocket.OPEN) return;
+  clearEmptyState();
+  addMsg('user', text, new Date().toISOString());
+  currentAssistantEl = null;
+  currentAssistantText = '';
+  receivedChunk = false;
+  showThinking();
+  ws.send(JSON.stringify({ type: 'user_message', content: text }));
+  input.value = '';
+  input.disabled = true;
+  sendBtn.disabled = true;
+  sendBtn.style.display = 'none';
+  stopBtn.style.display = '';
+}
+
+sendBtn.onclick = sendMessage;
+input.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); } };
+
+stopBtn.onclick = () => {
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify({ type: 'stop' }));
+  }
+  finishStreaming();
+};
+
+// ========== Agent 配置 / 技能管理 ==========
+const settingsBtn = $('#settings-btn');
+const settingsModal = $('#settings-modal');
+const settingsClose = $('#settings-close');
+const cfgSection = $('#s-section-config');
+const skillsList = $('#skills-list');
+const skillEdit = $('#skill-edit');
+const skillEditName = $('#skill-edit-name');
+const skillEditContent = $('#skill-edit-content');
+const skillEditStatus = $('#skill-edit-status');
+
+const CONFIG_TYPES = [
+  { key: 'CLAUDE', label: 'CLAUDE.md', desc: '项目指令', path: 'CLAUDE.md' },
+  { key: 'AGENTS', label: 'AGENTS.md', desc: 'Agent 行为规则', path: '.agentdock/AGENTS.md' },
+  { key: 'SOUL',   label: 'SOUL.md',   desc: '人格设定',     path: '.agentdock/SOUL.md' },
+  { key: 'MEMORY', label: 'MEMORY.md', desc: '长期记忆',     path: '.agentdock/MEMORY.md' },
+];
+
+function authHeaders() {
+  const tok = localStorage.getItem('agentdock_token') || localStorage.getItem('token');
+  return tok ? { 'Authorization': 'Bearer ' + tok, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' };
+}
+
+async function openSettings() {
+  settingsModal.classList.add('show');
+  await loadConfigs();
+  await loadSkills();
+}
+function closeSettings() {
+  settingsModal.classList.remove('show');
+  skillEdit.classList.remove('show');
+}
+
+document.querySelectorAll('.s-tab').forEach(tab => {
+  tab.onclick = () => {
+    document.querySelectorAll('.s-tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.s-section').forEach(s => s.classList.remove('active'));
+    tab.classList.add('active');
+    $('#s-section-' + tab.dataset.tab).classList.add('active');
+  };
+});
+
+settingsBtn && (settingsBtn.onclick = openSettings);
+settingsClose.onclick = closeSettings;
+settingsModal.onclick = e => { if (e.target === settingsModal) closeSettings(); };
+
+async function loadConfigs() {
+  cfgSection.innerHTML = '<div class="empty">加载中...</div>';
+  try {
+    const res = await fetch('/api/agent-config', { headers: authHeaders() });
+    if (!res.ok) throw new Error((await res.json()).error || res.statusText);
+    const data = await res.json();
+    cfgSection.innerHTML = '';
+    for (const t of CONFIG_TYPES) {
+      const row = document.createElement('div');
+      row.className = 'cfg-row';
+      const content = data[t.key] || '';
+      row.innerHTML = `
+        <label><strong>${t.label}</strong>${t.desc}<span style="color:#555;margin-left:6px">${t.path}</span></label>
+        <textarea data-key="${t.key}">${content.replace(/</g,'&lt;')}</textarea>
+        <div class="row-actions">
+          <button class="mini-btn primary" data-act="save">保存</button>
+          <button class="mini-btn danger" data-act="del">删除</button>
+          <span class="cfg-status"></span>
+        </div>`;
+      const ta = row.querySelector('textarea');
+      const status = row.querySelector('.cfg-status');
+      row.querySelector('[data-act=save]').onclick = async () => {
+        status.textContent = '保存中...'; status.className = 'cfg-status';
+        try {
+          const r = await fetch('/api/agent-config/' + t.key, {
+            method: 'PUT', headers: authHeaders(), body: JSON.stringify({ content: ta.value }),
+          });
+          if (!r.ok) throw new Error((await r.json()).error);
+          status.textContent = '已保存'; status.className = 'cfg-status ok';
+        } catch (e) { status.textContent = '失败: ' + e.message; status.className = 'cfg-status err'; }
+      };
+      row.querySelector('[data-act=del]').onclick = async () => {
+        if (!confirm(`确定删除 ${t.label}?`)) return;
+        try {
+          const r = await fetch('/api/agent-config/' + t.key, { method: 'DELETE', headers: authHeaders() });
+          if (!r.ok) throw new Error((await r.json()).error);
+          ta.value = ''; status.textContent = '已删除'; status.className = 'cfg-status ok';
+        } catch (e) { status.textContent = '失败: ' + e.message; status.className = 'cfg-status err'; }
+      };
+      cfgSection.appendChild(row);
+    }
+  } catch (e) {
+    cfgSection.innerHTML = `<div class="empty">加载失败: ${e.message}</div>`;
+  }
+}
+
+async function loadSkills() {
+  skillsList.innerHTML = '<div class="empty">加载中...</div>';
+  try {
+    const res = await fetch('/api/skills', { headers: authHeaders() });
+    if (!res.ok) throw new Error((await res.json()).error);
+    const { skills } = await res.json();
+    skillsList.innerHTML = '';
+    if (skills.length === 0) {
+      skillsList.innerHTML = '<div class="empty">没有技能。点上方"新建技能"开始</div>';
+      return;
+    }
+    for (const s of skills) {
+      const item = document.createElement('div');
+      item.className = 'skill-item';
+      item.innerHTML = `
+        <span class="sk-name">/${s.name}</span>
+        <span class="sk-desc">${(s.description || '').replace(/</g,'&lt;')}</span>
+        <span class="sk-src ${s.source}">${s.source}</span>
+        ${s.source === 'user' ? '<button class="mini-btn danger" data-act="del">删</button>' : ''}`;
+      item.onclick = (e) => {
+        if (e.target.dataset.act === 'del') return;
+        editSkill(s.name);
+      };
+      const delBtn = item.querySelector('[data-act=del]');
+      if (delBtn) delBtn.onclick = async (e) => {
+        e.stopPropagation();
+        if (!confirm(`删除技能 /${s.name}?`)) return;
+        try {
+          const r = await fetch('/api/skills/' + s.name, { method: 'DELETE', headers: authHeaders() });
+          if (!r.ok) throw new Error((await r.json()).error);
+          await loadSkills();
+        } catch (err) { alert('失败: ' + err.message); }
+      };
+      skillsList.appendChild(item);
+    }
+  } catch (e) {
+    skillsList.innerHTML = `<div class="empty">加载失败: ${e.message}</div>`;
+  }
+}
+
+async function editSkill(name) {
+  try {
+    const r = await fetch('/api/skills/' + name, { headers: authHeaders() });
+    if (!r.ok) throw new Error((await r.json()).error);
+    const { content, source } = await r.json();
+    skillEditName.value = name;
+    skillEditName.disabled = source === 'system';
+    skillEditContent.value = content;
+    skillEdit.classList.add('show');
+    skillEditStatus.textContent = source === 'system' ? '系统技能（只读，可另存为同名用户技能覆盖）' : '';
+    skillEditStatus.className = 'cfg-status';
+  } catch (e) { alert('加载失败: ' + e.message); }
+}
+
+$('#skill-new').onclick = () => {
+  skillEditName.value = '';
+  skillEditName.disabled = false;
+  skillEditContent.value = '---\nname: \ndescription: \n---\n\n';
+  skillEdit.classList.add('show');
+  skillEditStatus.textContent = '';
+  skillEditName.focus();
+};
+$('#skill-cancel').onclick = () => { skillEdit.classList.remove('show'); };
+$('#skill-save').onclick = async () => {
+  const name = skillEditName.value.trim();
+  if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(name)) {
+    skillEditStatus.textContent = '名字必须是小写字母+连字符'; skillEditStatus.className = 'cfg-status err'; return;
+  }
+  skillEditStatus.textContent = '保存中...'; skillEditStatus.className = 'cfg-status';
+  try {
+    const r = await fetch('/api/skills/' + name, {
+      method: 'PUT', headers: authHeaders(), body: JSON.stringify({ content: skillEditContent.value }),
+    });
+    if (!r.ok) throw new Error((await r.json()).error);
+    skillEditStatus.textContent = '已保存'; skillEditStatus.className = 'cfg-status ok';
+    await loadSkills();
+  } catch (e) { skillEditStatus.textContent = '失败: ' + e.message; skillEditStatus.className = 'cfg-status err'; }
+};
+
+const thinkingBtn = $('#thinking-toggle');
+function thinkingKey() { return 'agentdock_thinking_' + (conversationId || 'new'); }
+function loadThinkingForConv() {
+  thinkingEnabled = localStorage.getItem(thinkingKey()) === '1';
+  updateThinkingBtn();
+}
+function updateThinkingBtn() {
+  if (!thinkingBtn) return;
+  thinkingBtn.classList.toggle('on', thinkingEnabled);
+}
+thinkingBtn && (thinkingBtn.onclick = () => {
+  thinkingEnabled = !thinkingEnabled;
+  localStorage.setItem(thinkingKey(), thinkingEnabled ? '1' : '0');
+  updateThinkingBtn();
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify({ type: 'set_thinking', thinking: thinkingEnabled }));
+  }
+});
+
+function addThinkingBlock() {
+  clearEmptyState();
+  const el = document.createElement('div');
+  el.className = 'msg thinking';
+  el.innerHTML = `<div class="thinking-head"><span class="arrow">▶</span><span>💭 思考过程</span></div><div class="thinking-body"></div>`;
+  el.querySelector('.thinking-head').onclick = () => el.classList.toggle('open');
+  messages.appendChild(el);
+  return el;
+}
+
+loadThinkingForConv();
+checkAuth();
+
+// Ripple effect for buttons with .ripple class
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('.ripple');
+  if (!btn) return;
+  const rect = btn.getBoundingClientRect();
+  const r = Math.max(rect.width, rect.height) / 2;
+  const x = e.clientX - rect.left - r;
+  const y = e.clientY - rect.top - r;
+  const span = document.createElement('span');
+  span.style.cssText = `position:absolute;width:${r*2}px;height:${r*2}px;left:${x}px;top:${y}px;border-radius:50%;background:rgba(212,168,85,0.25);transform:scale(0);animation:ripple .55s ease-out;pointer-events:none;`;
+  btn.style.position = 'relative';
+  btn.style.overflow = 'hidden';
+  btn.appendChild(span);
+  setTimeout(() => span.remove(), 600);
+});
+</script>
+</body>
+</html>

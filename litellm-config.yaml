@@ -1,0 +1,9 @@
+model_list:
+  - model_name: "*"
+    litellm_params:
+      model: openai/agnes-2.0-flash
+      api_base: https://apihub.agnes-ai.com/v1
+      api_key: os.environ/AGNES_API_KEY
+
+litellm_settings:
+  drop_params: true

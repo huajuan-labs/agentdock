@@ -1,0 +1,118 @@
+services:
+  agentdock:
+    build: .
+    user: "0:0"  # Run as root to access Docker socket for Runner management
+    ports:
+      - "3210:3210"
+    env_file:
+      - .env
+    volumes:
+      # 挂到与宿主相同的绝对路径，使 config.workspaceDir(=WORKSPACE_DIR=${PWD}/workspace)
+      # 在 agentdock 容器内是真实挂载点（server 的 mkdirSync 落到宿主），同时 runner
+      # manager 用同一宿主路径作为 Docker bind 源。一处路径，两类消费者都满足。
+      - ${PWD}/workspace:${PWD}/workspace
+      - ./data:/app/data
+      - /var/run/docker.sock:/var/run/docker.sock  # Docker socket for Runner management
+    environment:
+      # claude-sdk 引擎走 anthropic 格式，agnes 不原生兼容其 tools schema，
+      # 故经 litellm 转换代理（http://litellm:4000）转发到 agnes。
+      - ANTHROPIC_BASE_URL=http://litellm:4000
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      # 其余引擎(openclaw-mini/deepagent/nanobot)走 OpenAI 格式，直连 agnes。
+      - OPENAI_BASE_URL=${OPENAI_BASE_URL}
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - MODEL=${MODEL:-agnes-2.0-flash}
+      # 宿主 workspace 绝对路径。manager 创建 runner 容器时把它当 Docker bind 源，
+      # 必须是宿主路径（容器内 /app/workspace 作 bind 源会在宿主上解析失败、挂成空目录）。
+      # ${PWD} 由 compose 运行时 shell 提供，等于项目目录（与 ./workspace 卷挂载同源）。
+      - WORKSPACE_DIR=${PWD}/workspace
+    depends_on:
+      agent-runner:
+        condition: service_completed_successfully
+      agent-runner-deepagent:
+        condition: service_completed_successfully
+      agent-runner-nanobot:
+        condition: service_completed_successfully
+      agent-runner-openclaw-mini:
+        condition: service_completed_successfully
+      litellm:
+        condition: service_started
+
+  # LiteLLM 协议转换代理：claude-sdk 发的 anthropic /v1/messages（含 tools schema）
+  # 转成 agnes 的 OpenAI 格式 /v1/chat/completions，补全 tools 的 type 字段，
+  # 保留 claude code 的工具能力。openclaw-mini/deepagent/nanobot 不经过它。
+  litellm:
+    build:
+      context: .
+      dockerfile: ./Dockerfile.litellm
+    image: agentdock-litellm:latest
+    ports:
+      - "4000:4000"
+    env_file:
+      - .env
+    environment:
+      - PORT=4000
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - OPENAI_BASE_URL=${OPENAI_BASE_URL}
+
+  # Agent Runner 共享基础镜像（runner_core 内核，只构建，不运行）
+  agent-runner-base:
+    build:
+      context: .
+      dockerfile: ./runner-core/Dockerfile.base
+    image: agentdock-runner-base:latest
+    entrypoint: []
+    command: ["echo", "Runner base image built"]
+
+  # Agent Runner 镜像构建（只构建，不运行）
+  agent-runner:
+    build:
+      context: .
+      dockerfile: ./agent-runner/Dockerfile
+    image: agentdock-agent-runner:latest
+    entrypoint: []
+    command: ["echo", "Agent Runner image built"]
+    depends_on:
+      agent-runner-base:
+        condition: service_completed_successfully
+
+  # DeepAgent Runner 镜像构建（Python deepagents 版本）
+  agent-runner-deepagent:
+    build:
+      context: .
+      dockerfile: ./agent-runner-deepagent/Dockerfile
+    image: agentdock-agent-runner-deepagent:latest
+    entrypoint: []
+    command: ["echo", "DeepAgent Runner image built"]
+    depends_on:
+      agent-runner-base:
+        condition: service_completed_successfully
+
+  # Nanobot Runner 镜像构建（Python nanobot 版本）
+  agent-runner-nanobot:
+    build:
+      context: .
+      dockerfile: ./agent-runner-nanobot/Dockerfile
+    image: agentdock-agent-runner-nanobot:latest
+    entrypoint: []
+    command: ["echo", "Nanobot Runner image built"]
+    depends_on:
+      agent-runner-base:
+        condition: service_completed_successfully
+
+  # OpenClaw-mini Runner 镜像构建（TS openclaw-mini + Python adapter 桥接）
+  agent-runner-openclaw-mini:
+    build:
+      context: .
+      dockerfile: ./agent-runner-openclaw-mini/Dockerfile
+    image: agentdock-agent-runner-openclaw-mini:latest
+    entrypoint: []
+    command: ["echo", "OpenClaw-mini Runner image built"]
+    depends_on:
+      agent-runner-base:
+        condition: service_completed_successfully
+
+# 固定网络名（manager.ts 用此名连接 runner 容器），与目录名解耦。
+networks:
+  default:
+    name: agentdock_default

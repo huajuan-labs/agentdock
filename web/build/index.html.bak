@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Myclaw</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#0a0a0a;--surface:#141414;--border:#2a2a2a;--text:#e0e0e0;--dim:#666;--accent:#00ff88;--error:#ff4444;--tool:#3b82f6;--sidebar-w:240px}
+body{font-family:'SF Mono',Menlo,Consolas,monospace;background:var(--bg);color:var(--text);height:100vh;display:flex}
+#sidebar{width:var(--sidebar-w);background:#0d0d0d;border-right:1px solid var(--border);display:flex;flex-direction:column;flex-shrink:0}
+#sidebar-header{padding:12px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+#sidebar-header h1{font-size:14px;color:var(--accent);letter-spacing:2px;font-weight:700}
+.new-chat-wrap{position:relative}
+#new-chat{background:none;border:1px solid var(--border);color:var(--accent);border-radius:4px;padding:4px 8px;cursor:pointer;font-family:inherit;font-size:12px}
+#new-chat:hover{background:rgba(0,255,136,0.08)}
+#engine-menu{display:none;position:absolute;top:100%;right:0;background:var(--surface);border:1px solid var(--border);border-radius:4px;margin-top:4px;min-width:160px;z-index:10;overflow:hidden}
+#engine-menu.show{display:block}
+.engine-option{padding:8px 12px;cursor:pointer;font-size:12px;color:var(--text);white-space:nowrap}
+.engine-option:hover{background:rgba(0,255,136,0.08)}
+#conv-list{flex:1;overflow-y:auto;padding:4px}
+.conv-item{padding:8px 10px;border-radius:4px;cursor:pointer;font-size:12px;color:var(--dim);margin-bottom:2px}
+.conv-item:hover{background:var(--surface);color:var(--text)}
+.conv-item.active{background:var(--surface);color:var(--accent);border-left:2px solid var(--accent)}
+.conv-item .conv-row{display:flex;align-items:center;gap:4px}
+.conv-item .conv-text{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.conv-item .del-btn{display:none;background:none;border:none;color:#555;cursor:pointer;font-size:14px;padding:0 2px;line-height:1;flex-shrink:0}
+.conv-item:hover .del-btn{display:block}
+.conv-item .del-btn:hover{color:var(--error)}
+.engine-tag{font-size:9px;padding:1px 4px;border-radius:3px;font-weight:600;flex-shrink:0;line-height:1.4}
+.engine-tag.claude-sdk{background:rgba(0,255,136,0.15);color:var(--accent)}
+.engine-tag.deepagent{background:rgba(59,130,246,0.15);color:var(--tool)}
+.conv-item .conv-time{font-size:10px;color:#444;margin-top:2px}
+#user-section{padding:8px;border-top:1px solid var(--border);font-size:11px}
+#user-header{display:flex;align-items:center;justify-content:space-between;color:var(--dim);margin-bottom:6px}
+#user-header span{color:var(--dim)}
+#user-info{display:flex;align-items:center;gap:8px}
+#user-name{color:var(--text);font-weight:500}
+#logout-btn{background:none;border:1px solid var(--border);color:var(--dim);padding:2px 8px;border-radius:4px;cursor:pointer;font-size:10px}
+#logout-btn:hover{border-color:var(--error);color:var(--error)}
+#auth-section{padding:12px;border-top:1px solid var(--border);text-align:center}
+#login-btn{background:var(--accent);color:#000;border:none;border-radius:4px;padding:6px 16px;cursor:pointer;font-family:inherit;font-size:12px;font-weight:600}
+#login-btn:hover{opacity:.85}
+#register-link{display:block;margin-top:8px;color:var(--dim);font-size:11px;cursor:pointer}
+#register-link:hover{color:var(--accent)}
+#auth-modal{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.8);align-items:center;justify-content:center;z-index:100}
+#auth-modal.show{display:flex}
+#auth-modal-content{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:20px;min-width:300px}
+#auth-modal-content h3{font-size:16px;margin-bottom:16px;color:var(--accent);text-align:center}
+#auth-modal-content input{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:4px;padding:10px;color:var(--text);font-family:inherit;margin-bottom:10px;font-size:13px}
+#auth-modal-content input:focus{outline:none;border-color:var(--accent)}
+#auth-modal-content input::placeholder{color:var(--dim)}
+#auth-error{color:var(--error);font-size:11px;margin-bottom:10px;display:none}
+#auth-error.show{display:block}
+#auth-modal-buttons{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
+#auth-modal-buttons button{padding:8px 16px;border-radius:4px;font-family:inherit;font-size:12px;cursor:pointer}
+#auth-cancel{background:none;border:1px solid var(--border);color:var(--dim)}
+#auth-cancel:hover{border-color:var(--text);color:var(--text)}
+#auth-submit{background:var(--accent);border:none;color:#000;font-weight:600}
+#auth-submit:hover{opacity:.85}
+#auth-switch{margin-top:12px;text-align:center;font-size:11px;color:var(--dim)}
+#auth-switch span{color:var(--accent);cursor:pointer}
+#auth-switch span:hover{text-decoration:underline}
+#main{flex:1;display:flex;flex-direction:column;min-width:0}
+#header{padding:12px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;font-size:14px}
+#status{font-size:11px;color:var(--dim);margin-left:auto}
+#status.connected{color:var(--accent)}
+#messages{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+.msg{max-width:80%;padding:10px 14px;border-radius:8px;font-size:14px;line-height:1.6;white-space:pre-wrap;word-break:break-word}
+.msg.user{align-self:flex-end;background:#1a2e1a;border:1px solid #2a4a2a}
+.msg.assistant{align-self:flex-start;background:var(--surface);border:1px solid var(--border)}
+.msg.system{align-self:center;color:var(--dim);font-size:12px;padding:4px 12px;border:none}
+.msg.streaming{border-color:var(--accent);box-shadow:0 0 8px rgba(0,255,136,0.15)}
+.msg.streaming::after{content:'▊';animation:blink 1s step-end infinite;color:var(--accent)}
+@keyframes blink{50%{opacity:0}}
+#thinking{display:none;align-self:flex-start;padding:10px 14px;border-radius:8px;background:var(--surface);border:1px solid var(--border);font-size:14px;color:var(--dim);gap:8px;align-items:center}
+#thinking.show{display:flex}
+#thinking .dots span{animation:dotpulse 1.4s infinite;opacity:0}
+#thinking .dots span:nth-child(1){animation-delay:0s}
+#thinking .dots span:nth-child(2){animation-delay:.2s}
+#thinking .dots span:nth-child(3){animation-delay:.4s}
+@keyframes dotpulse{0%,80%,100%{opacity:0}40%{opacity:1}}
+.tool-card{align-self:flex-start;background:var(--surface);border:1px solid var(--border);border-radius:6px;font-size:12px;max-width:80%;min-width:200px}
+.tool-header{padding:6px 10px;cursor:pointer;display:flex;align-items:center;gap:6px;color:var(--tool);font-weight:600;border-bottom:1px solid transparent}
+.tool-header:hover{background:rgba(59,130,246,0.05)}
+.tool-header .arrow{transition:transform .2s;font-size:10px}
+.tool-header.open .arrow{transform:rotate(90deg)}
+.tool-header.open{border-bottom-color:var(--border)}
+.tool-body{padding:8px 10px;display:none;max-height:300px;overflow-y:auto;color:var(--dim);white-space:pre-wrap;word-break:break-all}
+.tool-body.open{display:block}
+.tool-ok{color:var(--accent);font-size:10px;margin-left:auto}
+.tool-fail{color:var(--error);font-size:10px;margin-left:auto}
+.error-msg{color:var(--error);font-size:12px;padding:8px 12px;background:rgba(255,68,68,0.08);border:1px solid rgba(255,68,68,0.2);border-radius:6px;align-self:flex-start;max-width:80%}
+#input-area{padding:12px 16px;border-top:1px solid var(--border);display:flex;gap:8px}
+#input{flex:1;background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:10px 12px;color:var(--text);font-family:inherit;font-size:14px;outline:none;resize:none}
+#input:focus{border-color:var(--accent)}
+#input:disabled{opacity:.5}
+#send{background:var(--accent);color:#000;border:none;border-radius:6px;padding:10px 20px;font-family:inherit;font-weight:700;cursor:pointer;font-size:13px}
+#send:disabled{opacity:.3;cursor:not-allowed}
+#send:hover:not(:disabled){opacity:.85}
+#settings-btn{background:none;border:1px solid var(--border);color:var(--dim);padding:2px 8px;border-radius:4px;cursor:pointer;font-size:10px}
+#settings-btn:hover{border-color:var(--accent);color:var(--accent)}
+#settings-modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.8);align-items:center;justify-content:center;z-index:100}
+#settings-modal.show{display:flex}
+#settings-content{background:var(--surface);border:1px solid var(--border);border-radius:8px;width:680px;max-width:92vw;max-height:88vh;display:flex;flex-direction:column}
+#settings-head{padding:12px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px}
+#settings-head h3{font-size:14px;color:var(--accent);letter-spacing:1px}
+.settings-tabs{display:flex;gap:0;margin-left:auto}
+.s-tab{background:none;border:none;color:var(--dim);padding:4px 12px;cursor:pointer;font-family:inherit;font-size:12px;border-bottom:2px solid transparent}
+.s-tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+#settings-close{background:none;border:none;color:var(--dim);font-size:20px;cursor:pointer}
+#settings-close:hover{color:var(--error)}
+#settings-body{flex:1;overflow-y:auto;padding:14px 16px}
+.s-section{display:none}
+.s-section.active{display:block}
+.cfg-row{margin-bottom:16px}
+.cfg-row label{font-size:11px;color:var(--dim);display:block;margin-bottom:4px}
+.cfg-row label strong{color:var(--text);font-size:12px;margin-right:6px}
+.cfg-row textarea{width:100%;min-height:90px;background:var(--bg);border:1px solid var(--border);border-radius:4px;padding:8px;color:var(--text);font-family:'SF Mono',Menlo,monospace;font-size:12px;resize:vertical;outline:none}
+.cfg-row textarea:focus{border-color:var(--accent)}
+.cfg-row .row-actions{margin-top:4px;display:flex;gap:6px;align-items:center}
+.mini-btn{background:none;border:1px solid var(--border);color:var(--dim);padding:3px 9px;border-radius:4px;cursor:pointer;font-family:inherit;font-size:10px}
+.mini-btn:hover{border-color:var(--accent);color:var(--accent)}
+.mini-btn.primary{background:var(--accent);border-color:var(--accent);color:#000;font-weight:600}
+.mini-btn.danger:hover{border-color:var(--error);color:var(--error)}
+.cfg-status{font-size:10px;color:var(--dim);margin-left:auto}
+.cfg-status.ok{color:var(--accent)}
+.cfg-status.err{color:var(--error)}
+.skill-item{display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--bg);border:1px solid var(--border);border-radius:4px;margin-bottom:4px;cursor:pointer}
+.skill-item:hover{border-color:var(--accent)}
+.skill-item .sk-name{font-size:13px;font-weight:600;color:var(--text)}
+.skill-item .sk-desc{font-size:11px;color:var(--dim);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.skill-item .sk-src{font-size:9px;padding:1px 5px;border-radius:3px;font-weight:600}
+.skill-item .sk-src.system{background:rgba(59,130,246,.15);color:var(--tool)}
+.skill-item .sk-src.user{background:rgba(0,255,136,.15);color:var(--accent)}
+#skill-edit{display:none;border-top:1px dashed var(--border);padding-top:12px;margin-top:10px}
+#skill-edit.show{display:block}
+#skill-edit input{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:4px;padding:6px 10px;color:var(--text);font-family:inherit;font-size:12px;outline:none;margin-bottom:6px}
+#skill-edit textarea{width:100%;min-height:200px;background:var(--bg);border:1px solid var(--border);border-radius:4px;padding:8px;color:var(--text);font-family:'SF Mono',Menlo,monospace;font-size:12px;resize:vertical;outline:none}
+.empty{text-align:center;color:var(--dim);font-size:12px;padding:20px}
+#thinking-toggle{background:none;border:1px solid var(--border);color:var(--dim);padding:3px 10px;border-radius:4px;cursor:pointer;font-size:11px;font-family:inherit;display:flex;align-items:center;gap:4px}
+#thinking-toggle:hover{border-color:var(--accent);color:var(--accent)}
+#thinking-toggle.on{border-color:var(--accent);color:var(--accent);background:rgba(0,255,136,0.06)}
+.msg.thinking{align-self:flex-start;background:rgba(120,120,120,0.06);border:1px solid var(--border);border-radius:6px;font-size:12px;color:var(--dim);max-width:80%}
+.msg.thinking .thinking-head{padding:6px 10px;cursor:pointer;display:flex;align-items:center;gap:6px;color:#888;font-weight:600;border-bottom:1px solid transparent}
+.msg.thinking .thinking-head:hover{background:rgba(120,120,120,0.04)}
+.msg.thinking .thinking-head .arrow{transition:transform .2s;font-size:10px}
+.msg.thinking.open .thinking-head{border-bottom-color:var(--border)}
+.msg.thinking.open .thinking-head .arrow{transform:rotate(90deg)}
+.msg.thinking .thinking-body{display:none;padding:8px 10px;white-space:pre-wrap;word-break:break-word;line-height:1.5;color:#999;max-height:300px;overflow-y:auto}
+.msg.thinking.open .thinking-body{display:block}
+</style>
+</head>
+<body>
+<div id="sidebar">
+  <div id="sidebar-header"><h1>MYCLAW</h1><div class="new-chat-wrap"><button id="new-chat">+ New</button><div id="engine-menu"><div class="engine-option" data-engine="claude-sdk">Claude Agent SDK</div><div class="engine-option" data-engine="deepagent">DeepAgent</div></div></div></div>
+  <div id="conv-list"></div>
+  <div id="user-section" style="display:none">
+    <div id="user-header">
+      <span>当前用户</span>
+      <div id="user-info">
+        <span id="user-name"></span>
+        <button id="settings-btn" title="Agent 配置">⚙️</button>
+        <button id="logout-btn">退出</button>
+      </div>
+    </div>
+  </div>
+  <div id="auth-section">
+    <button id="login-btn">登录</button>
+    <span id="register-link">没有账号？注册</span>
+  </div>
+</div>
+<div id="auth-modal">
+  <div id="auth-modal-content">
+    <h3 id="auth-title">登录</h3>
+    <div id="auth-error"></div>
+    <input id="auth-name" placeholder="用户名" maxlength="20" />
+    <input id="auth-password" type="password" placeholder="password" maxlength="50" />
+    <div id="auth-modal-buttons">
+      <button id="auth-cancel">取消</button>
+      <button id="auth-submit">登录</button>
+    </div>
+    <div id="auth-switch">没有账号？<span id="auth-toggle">注册</span></div>
+  </div>
+</div>
+<div id="settings-modal">
+  <div id="settings-content">
+    <div id="settings-head">
+      <h3>AGENT 配置</h3>
+      <div class="settings-tabs">
+        <button class="s-tab active" data-tab="config">基础</button>
+        <button class="s-tab" data-tab="skills">技能</button>
+      </div>
+      <button id="settings-close">×</button>
+    </div>
+    <div id="settings-body">
+      <div id="s-section-config" class="s-section active"></div>
+      <div id="s-section-skills" class="s-section">
+        <div style="display:flex;gap:8px;margin-bottom:10px">
+          <button class="mini-btn primary" id="skill-new">+ 新建技能</button>
+          <span class="cfg-status" id="skills-status"></span>
+        </div>
+        <div id="skills-list"></div>
+        <div id="skill-edit">
+          <input id="skill-edit-name" placeholder="技能名（小写字母+连字符，如 my-helper）" />
+          <textarea id="skill-edit-content" placeholder="---&#10;name: my-helper&#10;description: 描述这个技能干什么以及什么时候用&#10;---&#10;&#10;# 技能说明..."></textarea>
+          <div class="row-actions" style="margin-top:6px">
+            <button class="mini-btn primary" id="skill-save">保存</button>
+            <button class="mini-btn" id="skill-cancel">取消</button>
+            <span class="cfg-status" id="skill-edit-status"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="main">
+  <div id="header"><span id="conv-title">新会话</span><button id="thinking-toggle" title="开启后展示模型推理过程"><span id="thinking-toggle-icon">💭</span><span id="thinking-toggle-text">思考</span></button><span id="status">连接中...</span></div>
+  <div id="messages"></div>
+  <div id="input-area">
+    <input id="input" placeholder="说点什么..." disabled autofocus />
+    <button id="stop-btn" style="display:none">停止</button>
+    <button id="send" disabled>发送</button>
+  </div>
+</div>
+<script>
+const $ = s => document.querySelector(s);
+const messages = $('#messages');
+const input = $('#input');
+const sendBtn = $('#send');
+const stopBtn = $('#stop-btn');
+const statusEl = $('#status');
+const convList = $('#conv-list');
+const convTitle = $('#conv-title');
+const newChatBtn = $('#new-chat');
+const engineMenu = $('#engine-menu');
+
+let ws = null;
+let conversationId = null;
+let currentEngine = 'claude-sdk';
+let currentUser = null;
+let authToken = localStorage.getItem('token');
+let thinkingEnabled = false; // 每对话独立，从 localStorage 按 conv 读
+let currentThinkingEl = null;
+let currentThinkingText = '';
+let currentAssistantEl = null;
+let currentAssistantText = '';
+let receivedChunk = false;
+const thinkingEl = document.createElement('div');
+thinkingEl.id = 'thinking';
+thinkingEl.innerHTML = '思考中<span class="dots"><span>.</span><span>.</span><span>.</span></span>';
+
+// --- Auth management ---
+const userSection = $('#user-section');
+const authSection = $('#auth-section');
+const userNameEl = $('#user-name');
+const logoutBtn = $('#logout-btn');
+const loginBtn = $('#login-btn');
+const registerLink = $('#register-link');
+const authModal = $('#auth-modal');
+const authTitle = $('#auth-title');
+const authError = $('#auth-error');
+const authNameInput = $('#auth-name');
+const authpasswordInput = $('#auth-password');
+const authCancelBtn = $('#auth-cancel');
+const authSubmitBtn = $('#auth-submit');
+const authToggle = $('#auth-toggle');
+let isLoginMode = true;
+
+function updateAuthUI() {
+  if (currentUser) {
+    userSection.style.display = 'block';
+    authSection.style.display = 'none';
+    userNameEl.textContent = currentUser.name;
+  } else {
+    userSection.style.display = 'none';
+    authSection.style.display = 'block';
+  }
+}
+
+async function checkAuth() {
+  if (!authToken) {
+    currentUser = null;
+    updateAuthUI();
+    return;
+  }
+  try {
+    const res = await fetch('/api/auth/me', {
+      headers: { 'Authorization': `Bearer ${authToken}` }
+    });
+    if (res.ok) {
+      currentUser = await res.json();
+      updateAuthUI();
+      loadConversations();
+    } else {
+      localStorage.removeItem('token');
+      authToken = null;
+      currentUser = null;
+      updateAuthUI();
+    }
+  } catch {
+    currentUser = null;
+    updateAuthUI();
+  }
+}
+
+function showAuthModal(login = true) {
+  isLoginMode = login;
+  authTitle.textContent = login ? '登录' : '注册';
+  authSubmitBtn.textContent = login ? '登录' : '注册';
+  authError.classList.remove('show');
+  authError.textContent = '';
+  authNameInput.value = '';
+  authpasswordInput.value = '';
+  authModal.classList.add('show');
+  authNameInput.focus();
+}
+
+function hideAuthModal() {
+  authModal.classList.remove('show');
+}
+
+function showAuthError(msg) {
+  authError.textContent = msg;
+  authError.classList.add('show');
+}
+
+loginBtn.onclick = () => showAuthModal(true);
+registerLink.onclick = () => showAuthModal(false);
+authToggle.onclick = () => showAuthModal(!isLoginMode);
+authCancelBtn.onclick = hideAuthModal;
+
+authModal.onclick = (e) => {
+  if (e.target === authModal) hideAuthModal();
+};
+
+authSubmitBtn.onclick = async () => {
+  const name = authNameInput.value.trim();
+  const password = authpasswordInput.value;
+  if (!name || !password) {
+    showAuthError('请填写用户名和密码');
+    return;
+  }
+  if (password.length < 6) {
+    showAuthError('密码至少6位');
+    return;
+  }
+
+  const endpoint = isLoginMode ? '/api/auth/login' : '/api/auth/register';
+  try {
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, password })
+    });
+    const data = await res.json();
+    if (res.ok) {
+      authToken = data.token;
+      currentUser = data.user;
+      localStorage.setItem('token', authToken);
+      hideAuthModal();
+      updateAuthUI();
+      newChat(currentEngine);
+    } else {
+      showAuthError(data.error || '操作失败');
+    }
+  } catch {
+    showAuthError('网络错误');
+  }
+};
+
+authNameInput.onkeydown = (e) => {
+  if (e.key === 'Enter') authpasswordInput.focus();
+};
+authpasswordInput.onkeydown = (e) => {
+  if (e.key === 'Enter') authSubmitBtn.click();
+  if (e.key === 'Escape') hideAuthModal();
+};
+
+logoutBtn.onclick = () => {
+  localStorage.removeItem('token');
+  authToken = null;
+  currentUser = null;
+  updateAuthUI();
+  convList.innerHTML = '';
+  messages.innerHTML = '';
+  conversationId = null;
+  convTitle.textContent = '新会话';
+};
+
+function showThinking() {
+  thinkingEl.classList.add('show');
+  messages.appendChild(thinkingEl);
+  messages.scrollTop = messages.scrollHeight;
+}
+function hideThinking() { thinkingEl.classList.remove('show'); }
+
+// --- Conversation list ---
+async function loadConversations() {
+  if (!currentUser) return;
+  try {
+    const res = await fetch('/api/conversations', {
+      headers: { 'Authorization': `Bearer ${authToken}` }
+    });
+    const convs = await res.json();
+    convList.innerHTML = '';
+    for (const c of convs) {
+      const el = document.createElement('div');
+      el.className = 'conv-item' + (c.id === conversationId ? ' active' : '');
+      el.dataset.id = c.id;
+      const label = c.first_msg || c.id.slice(0, 8);
+      const engineTag = c.engine && c.engine !== 'claude-sdk'
+        ? `<span class="engine-tag ${c.engine}">${c.engine === 'deepagent' ? 'DeepAgent' : 'Claude'}</span>`
+        : c.engine === 'claude-sdk' ? `<span class="engine-tag claude-sdk">Claude</span>` : '';
+      el.innerHTML = `<div class="conv-row"><span class="conv-text">${escHtml(label)}</span>${engineTag}<span class="del-btn" data-del="${c.id}">&times;</span></div><div class="conv-time">${c.created_at || ''}</div>`;
+      el.querySelector('.del-btn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (confirm('删除此会话？')) {
+          fetch(`/api/conversations/${c.id}`, { method: 'DELETE' }).then(() => {
+            if (conversationId === c.id) newChat('claude-sdk');
+            loadConversations();
+          });
+        }
+      });
+      el.onclick = () => switchConversation(c.id);
+      convList.appendChild(el);
+    }
+  } catch {}
+}
+
+async function switchConversation(id) {
+  conversationId = id;
+  convTitle.textContent = 'Chat ' + id.slice(0, 8);
+  convList.querySelectorAll('.conv-item').forEach(el => {
+    el.classList.toggle('active', el.dataset.id === id);
+  });
+  messages.innerHTML = '';
+  try {
+    const res = await fetch(`/api/conversations/${id}/messages`);
+    const msgs = await res.json();
+    const seen = new Set();
+    for (const m of msgs) {
+      const key = `${m.role}-${m.kind}-${m.timestamp}-${m.content}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      if (m.kind === 'chat' && m.role === 'user') addMsg('user', m.content);
+      else if (m.kind === 'chat' && m.role === 'assistant') addMsg('assistant', m.content);
+      else if (m.kind === 'tool_call') addToolCard(m.tool_name, JSON.parse(m.tool_arguments || '{}'), '');
+      else if (m.kind === 'tool_result') updateToolResult('', m.tool_ok, m.tool_result);
+      else if (m.kind === 'system') addSystem(m.content);
+    }
+  } catch {}
+  reconnectWS();
+}
+
+function newChat(selectedEngine) {
+  conversationId = null;
+  currentEngine = selectedEngine || 'claude-sdk';
+  convTitle.textContent = '新会话';
+  messages.innerHTML = '';
+  currentAssistantEl = null;
+  currentAssistantText = '';
+  receivedChunk = false;
+  reconnectWS();
+}
+
+// Engine menu
+newChatBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  engineMenu.classList.toggle('show');
+});
+document.querySelectorAll('.engine-option').forEach(opt => {
+  opt.addEventListener('click', (e) => {
+    e.stopPropagation();
+    engineMenu.classList.remove('show');
+    newChat(opt.dataset.engine);
+  });
+});
+document.addEventListener('click', () => { engineMenu.classList.remove('show'); });
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// --- WebSocket ---
+function reconnectWS() {
+  if (ws) { ws.onclose = null; ws.close(); }
+  connect();
+}
+
+function connect() {
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  ws = new WebSocket(`${proto}//${location.host}/ws`);
+
+  ws.onopen = () => {
+    statusEl.textContent = '已连接';
+    statusEl.className = 'connected';
+    input.disabled = false;
+    sendBtn.disabled = false;
+    ws.send(JSON.stringify({
+      type: 'init',
+      conversationId,
+      engine: currentEngine,
+      userId: currentUser?.id,
+      token: authToken,
+      thinking: thinkingEnabled,
+    }));
+  };
+
+  ws.onmessage = (e) => {
+    const msg = JSON.parse(e.data);
+    handleEvent(msg);
+  };
+
+  ws.onclose = () => {
+    statusEl.textContent = '已断开';
+    statusEl.className = '';
+    input.disabled = true;
+    sendBtn.disabled = true;
+    setTimeout(connect, 3000);
+  };
+
+  ws.onerror = () => {};
+}
+
+function handleEvent(msg) {
+  switch (msg.type) {
+    case 'session_init':
+      if (msg.conversationId) {
+        conversationId = msg.conversationId;
+        if (msg.engine) currentEngine = msg.engine;
+        convTitle.textContent = 'Chat ' + conversationId.slice(0, 8);
+        loadConversations();
+        loadThinkingForConv();
+      }
+      if (msg.model && !receivedChunk) addSystem(`model: ${msg.model}`);
+      break;
+    case 'assistant_chunk':
+      hideThinking();
+      // 思考块流完了，关闭它（保留为可折叠）
+      if (currentThinkingEl) { currentThinkingEl = null; currentThinkingText = ''; }
+      receivedChunk = true;
+      if (!currentAssistantEl) {
+        currentAssistantEl = addMsg('assistant', '');
+        currentAssistantEl.classList.add('streaming');
+      }
+      currentAssistantText += msg.content;
+      currentAssistantEl.textContent = currentAssistantText;
+      messages.scrollTop = messages.scrollHeight;
+      break;
+    case 'assistant_thinking_chunk':
+      // 仅在用户开启思考时渲染（后端理论上也只在 on 时才发，但前端再保险一次）
+      if (!thinkingEnabled) break;
+      hideThinking();
+      if (!currentThinkingEl) {
+        currentThinkingEl = addThinkingBlock();
+      }
+      currentThinkingText += msg.content;
+      const body = currentThinkingEl.querySelector('.thinking-body');
+      if (body) body.textContent = currentThinkingText;
+      messages.scrollTop = messages.scrollHeight;
+      break;
+    case 'assistant_final':
+      hideThinking();
+      if (currentAssistantEl) {
+        currentAssistantEl.classList.remove('streaming');
+        if (msg.content && !receivedChunk) currentAssistantEl.textContent = msg.content;
+      } else if (msg.content && !receivedChunk) {
+        addMsg('assistant', msg.content);
+      }
+      currentAssistantEl = null;
+      currentAssistantText = '';
+      receivedChunk = false;
+      finishStreaming();
+      loadConversations();
+      break;
+    case 'tool_call':
+      hideThinking();
+      finishStreaming();
+      addToolCard(msg.name, msg.arguments, msg.requestId);
+      break;
+    case 'tool_result':
+      updateToolResult(msg.requestId, msg.ok, msg.result);
+      break;
+    case 'error':
+      hideThinking();
+      finishStreaming();
+      addError(msg.message);
+      break;
+  }
+}
+
+function finishStreaming() {
+  if (currentAssistantEl) {
+    currentAssistantEl.classList.remove('streaming');
+    currentAssistantEl = null;
+    currentAssistantText = '';
+    receivedChunk = false;
+  }
+  input.disabled = false;
+  sendBtn.disabled = false;
+  sendBtn.style.display = '';
+  stopBtn.style.display = 'none';
+  input.focus();
+}
+
+function addMsg(role, text) {
+  const el = document.createElement('div');
+  el.className = `msg ${role}`;
+  el.textContent = text;
+  messages.appendChild(el);
+  messages.scrollTop = messages.scrollHeight;
+  return el;
+}
+
+function addSystem(text) {
+  const el = document.createElement('div');
+  el.className = 'msg system';
+  el.textContent = text;
+  messages.appendChild(el);
+  messages.scrollTop = messages.scrollHeight;
+  return el;
+}
+
+function addError(text) {
+  const el = document.createElement('div');
+  el.className = 'error-msg';
+  el.textContent = `[错误] ${text}`;
+  messages.appendChild(el);
+  messages.scrollTop = messages.scrollHeight;
+}
+
+function addToolCard(name, args, requestId) {
+  const card = document.createElement('div');
+  card.className = 'tool-card';
+  card.dataset.requestId = requestId;
+
+  const summary = getToolSummary(name, args);
+  const header = document.createElement('div');
+  header.className = 'tool-header';
+  header.innerHTML = `<span class="arrow">▶</span> <span>${escHtml(name)}</span> <span style="color:var(--dim);font-weight:400">${escHtml(summary)}</span> <span class="tool-ok" style="display:none">✓</span><span class="tool-fail" style="display:none">✗</span>`;
+
+  const body = document.createElement('div');
+  body.className = 'tool-body';
+  body.textContent = JSON.stringify(args, null, 2);
+
+  header.onclick = () => {
+    header.classList.toggle('open');
+    body.classList.toggle('open');
+  };
+
+  card.appendChild(header);
+  card.appendChild(body);
+  messages.appendChild(card);
+  messages.scrollTop = messages.scrollHeight;
+}
+
+function getToolSummary(name, args) {
+  if (!args) return '';
+  if (name === 'Read' && args.file_path) return args.file_path.split('/').pop();
+  if (name === 'Write' && args.file_path) return args.file_path.split('/').pop();
+  if (name === 'Edit' && args.file_path) return args.file_path.split('/').pop();
+  if (name === 'Bash' && args.command) return args.command.slice(0, 40);
+  if (name === 'Glob' && args.pattern) return args.pattern;
+  if (name === 'Grep' && args.pattern) return args.pattern;
+  return '';
+}
+
+function updateToolResult(requestId, ok, result) {
+  const card = requestId
+    ? document.querySelector(`.tool-card[data-request-id="${requestId}"]`)
+    : document.querySelector('.tool-card:last-child');
+  if (!card) return;
+  const okEl = card.querySelector('.tool-ok');
+  const failEl = card.querySelector('.tool-fail');
+  if (ok) { okEl.style.display = ''; failEl.style.display = 'none'; }
+  else { failEl.style.display = ''; okEl.style.display = 'none'; }
+  const body = card.querySelector('.tool-body');
+  if (result) body.textContent = result.slice(0, 2000);
+}
+
+function sendMessage() {
+  const text = input.value.trim();
+  if (!text || !ws || ws.readyState !== WebSocket.OPEN) return;
+  addMsg('user', text);
+  currentAssistantEl = null;
+  currentAssistantText = '';
+  receivedChunk = false;
+  showThinking();
+  ws.send(JSON.stringify({ type: 'user_message', content: text }));
+  input.value = '';
+  input.disabled = true;
+  sendBtn.disabled = true;
+  sendBtn.style.display = 'none';
+  stopBtn.style.display = '';
+}
+
+sendBtn.onclick = sendMessage;
+input.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); } };
+
+stopBtn.onclick = () => {
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify({ type: 'stop' }));
+  }
+  finishStreaming();
+};
+
+// ========== Agent 配置 / 技能管理 ==========
+const settingsBtn = $('#settings-btn');
+const settingsModal = $('#settings-modal');
+const settingsClose = $('#settings-close');
+const cfgSection = $('#s-section-config');
+const skillsSection = $('#s-section-skills');
+const skillsList = $('#skills-list');
+const skillEdit = $('#skill-edit');
+const skillEditName = $('#skill-edit-name');
+const skillEditContent = $('#skill-edit-content');
+const skillEditStatus = $('#skill-edit-status');
+const skillsStatus = $('#skills-status');
+
+const CONFIG_TYPES = [
+  { key: 'CLAUDE', label: 'CLAUDE.md', desc: '项目指令', path: 'CLAUDE.md' },
+  { key: 'AGENTS', label: 'AGENTS.md', desc: 'Agent 行为规则', path: '.myclaw/AGENTS.md' },
+  { key: 'SOUL',   label: 'SOUL.md',   desc: '人格设定',     path: '.myclaw/SOUL.md' },
+  { key: 'MEMORY', label: 'MEMORY.md', desc: '长期记忆',     path: '.myclaw/MEMORY.md' },
+];
+
+function authHeaders() {
+  const tok = localStorage.getItem('myclaw_token');
+  return tok ? { 'Authorization': 'Bearer ' + tok, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' };
+}
+
+async function openSettings() {
+  settingsModal.classList.add('show');
+  await loadConfigs();
+  await loadSkills();
+}
+
+function closeSettings() {
+  settingsModal.classList.remove('show');
+  skillEdit.classList.remove('show');
+}
+
+document.querySelectorAll('.s-tab').forEach(tab => {
+  tab.onclick = () => {
+    document.querySelectorAll('.s-tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.s-section').forEach(s => s.classList.remove('active'));
+    tab.classList.add('active');
+    $('#s-section-' + tab.dataset.tab).classList.add('active');
+  };
+});
+
+settingsBtn && (settingsBtn.onclick = openSettings);
+settingsClose.onclick = closeSettings;
+settingsModal.onclick = e => { if (e.target === settingsModal) closeSettings(); };
+
+async function loadConfigs() {
+  cfgSection.innerHTML = '<div class="empty">加载中...</div>';
+  try {
+    const res = await fetch('/api/agent-config', { headers: authHeaders() });
+    if (!res.ok) throw new Error((await res.json()).error || res.statusText);
+    const data = await res.json();
+    cfgSection.innerHTML = '';
+    for (const t of CONFIG_TYPES) {
+      const row = document.createElement('div');
+      row.className = 'cfg-row';
+      const content = data[t.key] || '';
+      row.innerHTML = `
+        <label><strong>${t.label}</strong>${t.desc}<span style="color:#555;margin-left:6px">${t.path}</span></label>
+        <textarea data-key="${t.key}">${content.replace(/</g,'&lt;')}</textarea>
+        <div class="row-actions">
+          <button class="mini-btn primary" data-act="save">保存</button>
+          <button class="mini-btn danger" data-act="del">删除</button>
+          <span class="cfg-status"></span>
+        </div>`;
+      const ta = row.querySelector('textarea');
+      const status = row.querySelector('.cfg-status');
+      row.querySelector('[data-act=save]').onclick = async () => {
+        status.textContent = '保存中...'; status.className = 'cfg-status';
+        try {
+          const r = await fetch('/api/agent-config/' + t.key, {
+            method: 'PUT', headers: authHeaders(), body: JSON.stringify({ content: ta.value }),
+          });
+          if (!r.ok) throw new Error((await r.json()).error);
+          status.textContent = '已保存'; status.className = 'cfg-status ok';
+        } catch (e) { status.textContent = '失败: ' + e.message; status.className = 'cfg-status err'; }
+      };
+      row.querySelector('[data-act=del]').onclick = async () => {
+        if (!confirm(`确定删除 ${t.label}?`)) return;
+        try {
+          const r = await fetch('/api/agent-config/' + t.key, { method: 'DELETE', headers: authHeaders() });
+          if (!r.ok) throw new Error((await r.json()).error);
+          ta.value = ''; status.textContent = '已删除'; status.className = 'cfg-status ok';
+        } catch (e) { status.textContent = '失败: ' + e.message; status.className = 'cfg-status err'; }
+      };
+      cfgSection.appendChild(row);
+    }
+  } catch (e) {
+    cfgSection.innerHTML = `<div class="empty">加载失败: ${e.message}</div>`;
+  }
+}
+
+async function loadSkills() {
+  skillsList.innerHTML = '<div class="empty">加载中...</div>';
+  try {
+    const res = await fetch('/api/skills', { headers: authHeaders() });
+    if (!res.ok) throw new Error((await res.json()).error);
+    const { skills } = await res.json();
+    skillsList.innerHTML = '';
+    if (skills.length === 0) {
+      skillsList.innerHTML = '<div class="empty">没有技能。点上方"新建技能"开始</div>';
+      return;
+    }
+    for (const s of skills) {
+      const item = document.createElement('div');
+      item.className = 'skill-item';
+      item.innerHTML = `
+        <span class="sk-name">/${s.name}</span>
+        <span class="sk-desc">${(s.description || '').replace(/</g,'&lt;')}</span>
+        <span class="sk-src ${s.source}">${s.source}</span>
+        ${s.source === 'user' ? '<button class="mini-btn danger" data-act="del">删</button>' : ''}`;
+      item.onclick = (e) => {
+        if (e.target.dataset.act === 'del') return;
+        editSkill(s.name);
+      };
+      const delBtn = item.querySelector('[data-act=del]');
+      if (delBtn) delBtn.onclick = async (e) => {
+        e.stopPropagation();
+        if (!confirm(`删除技能 /${s.name}?`)) return;
+        try {
+          const r = await fetch('/api/skills/' + s.name, { method: 'DELETE', headers: authHeaders() });
+          if (!r.ok) throw new Error((await r.json()).error);
+          await loadSkills();
+        } catch (err) { alert('失败: ' + err.message); }
+      };
+      skillsList.appendChild(item);
+    }
+  } catch (e) {
+    skillsList.innerHTML = `<div class="empty">加载失败: ${e.message}</div>`;
+  }
+}
+
+async function editSkill(name) {
+  try {
+    const r = await fetch('/api/skills/' + name, { headers: authHeaders() });
+    if (!r.ok) throw new Error((await r.json()).error);
+    const { content, source } = await r.json();
+    skillEditName.value = name;
+    skillEditName.disabled = source === 'system';
+    skillEditContent.value = content;
+    skillEdit.classList.add('show');
+    skillEditStatus.textContent = source === 'system' ? '系统技能（只读，可另存为同名用户技能覆盖）' : '';
+    skillEditStatus.className = 'cfg-status';
+  } catch (e) { alert('加载失败: ' + e.message); }
+}
+
+$('#skill-new').onclick = () => {
+  skillEditName.value = '';
+  skillEditName.disabled = false;
+  skillEditContent.value = '---\nname: \ndescription: \n---\n\n';
+  skillEdit.classList.add('show');
+  skillEditStatus.textContent = '';
+  skillEditName.focus();
+};
+
+$('#skill-cancel').onclick = () => { skillEdit.classList.remove('show'); };
+
+$('#skill-save').onclick = async () => {
+  const name = skillEditName.value.trim();
+  if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(name)) {
+    skillEditStatus.textContent = '名字必须是小写字母+连字符'; skillEditStatus.className = 'cfg-status err'; return;
+  }
+  skillEditStatus.textContent = '保存中...'; skillEditStatus.className = 'cfg-status';
+  try {
+    const r = await fetch('/api/skills/' + name, {
+      method: 'PUT', headers: authHeaders(), body: JSON.stringify({ content: skillEditContent.value }),
+    });
+    if (!r.ok) throw new Error((await r.json()).error);
+    skillEditStatus.textContent = '已保存'; skillEditStatus.className = 'cfg-status ok';
+    await loadSkills();
+  } catch (e) { skillEditStatus.textContent = '失败: ' + e.message; skillEditStatus.className = 'cfg-status err'; }
+};
+
+// ========== 思考开关 ==========
+const thinkingBtn = $('#thinking-toggle');
+
+function thinkingKey() {
+  return 'myclaw_thinking_' + (conversationId || 'new');
+}
+
+function loadThinkingForConv() {
+  thinkingEnabled = localStorage.getItem(thinkingKey()) === '1';
+  updateThinkingBtn();
+}
+
+function updateThinkingBtn() {
+  if (!thinkingBtn) return;
+  thinkingBtn.classList.toggle('on', thinkingEnabled);
+}
+
+thinkingBtn && (thinkingBtn.onclick = () => {
+  thinkingEnabled = !thinkingEnabled;
+  localStorage.setItem(thinkingKey(), thinkingEnabled ? '1' : '0');
+  updateThinkingBtn();
+  // 实时通知后端调整本会话的思考态
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify({ type: 'set_thinking', thinking: thinkingEnabled }));
+  }
+});
+
+function addThinkingBlock() {
+  const el = document.createElement('div');
+  el.className = 'msg thinking';
+  el.innerHTML = `<div class="thinking-head"><span class="arrow">▶</span><span>💭 思考过程</span></div><div class="thinking-body"></div>`;
+  el.querySelector('.thinking-head').onclick = () => el.classList.toggle('open');
+  messages.appendChild(el);
+  return el;
+}
+
+// 进入对话时刷新按钮状态
+const _origLoadThinking = loadThinkingForConv;
+loadThinkingForConv();
+
+checkAuth();
+</script>
+</body>
+</html>
