@@ -3,6 +3,12 @@ import { mkdirSync, existsSync, rmSync, chmodSync } from "node:fs";
 import { resolve, join } from "node:path";
 import { config } from "../config.js";
 import { getDb } from "./index.js";
+import { hashPassword } from "../auth/index.js";
+
+// 默认管理员账号：首次初始化（或 admin 存在但无密码时）自动种入。
+// 仅在启动迁移阶段调用，避免在请求路径里做异步 hash。
+const DEFAULT_ADMIN_NAME = "admin";
+const DEFAULT_ADMIN_password = "123456";
 
 export type IsolationLevel = "directory" | "container" | "wasm";
 
@@ -112,6 +118,37 @@ export function migrateUserTables(): void {
     db.prepare(`
       INSERT INTO users (id, name, workspace_dir, isolation_level) VALUES (?, ?, ?, ?)
     `).run("default", "Default User", defaultWorkspace, "container");
+  }
+}
+
+// Seed the default admin account (admin / 123456) on first run.
+// Called separately after migrateUserTables because password hashing is async.
+export async function seedDefaultAdmin(): Promise<void> {
+  const db = getDb();
+  const row = db.prepare("SELECT id, password_hash FROM users WHERE name = ?").get(DEFAULT_ADMIN_NAME) as
+    | { id: string; password_hash: string | null }
+    | undefined;
+
+  // Admin doesn't exist yet → create with default password.
+  if (!row) {
+    const baseDir = ensureBaseWorkspacesDir();
+    const workspaceDir = join(baseDir, "admin");
+    mkdirSync(workspaceDir, { recursive: true });
+    ensureWorkspaceOwnership(workspaceDir);
+
+    const passwordHash = await hashPassword(DEFAULT_ADMIN_password);
+    db.prepare(`
+      INSERT INTO users (id, name, workspace_dir, isolation_level, password_hash) VALUES (?, ?, ?, ?, ?)
+    `).run(randomUUID(), DEFAULT_ADMIN_NAME, workspaceDir, "container", passwordHash);
+    console.log(`[users] Seeded default admin account: ${DEFAULT_ADMIN_NAME} (please change the password)`);
+    return;
+  }
+
+  // Admin exists but has no password (e.g. legacy/older DB) → restore default so it can log in.
+  if (!row.password_hash) {
+    const passwordHash = await hashPassword(DEFAULT_ADMIN_password);
+    setUserPassword(row.id, passwordHash);
+    console.log(`[users] Restored default password for existing admin account`);
   }
 }
 

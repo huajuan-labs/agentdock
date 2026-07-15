@@ -2,6 +2,8 @@
 
 > Self-hostable multi-tenant agent runtime. Run tool-wielding AI agents safely for multiple users, with pluggable engines.
 
+> ⚠ **Status: experimental / demo-stage.** Four engines run end-to-end (streaming + thinking + tool calls verified), but this is **not production-hardened** — treat it as a strong starting point, not a finished platform. Not yet audited for untrusted-hostile tenants; see [SECURITY.md](SECURITY.md).
+
 agentdock is a self-hostable runtime that lets you deploy AI agents (with Bash, file access, and tools) **safely to multiple users**. Each user gets an isolated container and workspace; each agent engine plugs in via a thin adapter. Think of it as the **self-hostable platform layer for agent products** — like MinIO is to object storage, or Keycloak is to auth. You focus on your product; agentdock handles tenancy, isolation, and engine wiring.
 
 Most agent frameworks assume a single trusted user on your laptop. The moment you want to run one with Bash and file tools for several people, isolation becomes a hard problem nobody has solved for you — that's the gap agentdock fills.
@@ -52,7 +54,7 @@ Each engine lives in its own image (`agent-runner-*`), `FROM` the shared `agentd
 ## ✦ Quick start
 
 ```bash
-git clone https://github.com/<you>/agentdock && cd agentdock
+git clone https://github.com/huajuan-labs/agentdock && cd agentdock
 cp .env.example .env          # fill in your LLM API key
 docker compose up -d          # builds all engine images + starts server
 ./demo.sh                     # creates a throwaway demo user, prints login
@@ -62,6 +64,26 @@ open http://localhost:3210    # log in with the demo credentials, pick an engine
 That's it — one command builds the base image, all four engine images, the protocol proxy, and the server. `demo.sh` registers a temporary user and prints its credentials; or register your own in the UI. Switch engines on the fly, watch streaming + thinking + tool calls.
 
 > `docker compose up` first run builds ~5 images (can take a few minutes). Subsequent starts reuse the warm pool (<500ms per session).
+
+### Default admin account
+
+On first startup agentdock seeds a default admin account so you can log in immediately:
+
+```
+账号 / name : admin
+密码 / password : 123456
+```
+
+**Change it before exposing the service publicly.** There is no role system — every registered user is equal — so treat `admin` simply as the pre-seeded first account, not a privileged one. Change the password via the API (requires the current password):
+
+```bash
+curl -X POST http://localhost:3210/api/auth/change-password \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer <your-token>" \
+  -d '{"currentpassword":"123456","newpassword":"your-new-password"}'
+```
+
+Get `<your-token>` by logging in: `POST /api/auth/login` with `{"name":"admin","password":"123456"}`. New password must be ≥ 6 characters. Seeding is idempotent — if `admin` already exists it is left untouched; if it exists but has no password (legacy DB), the default is restored.
 
 ## ✦ Add an engine in 3 steps
 
@@ -133,7 +155,7 @@ The claude-code engine uses the [Claude Agent SDK](https://github.com/anthropics
 
 ## ✦ Status
 
-Experimental / demo-stage. Four engines run end-to-end (streaming + thinking + tool calls verified). The architecture is designed to scale to more engines and harder isolation, but **this is not production-hardened** — treat it as a strong starting point, not a finished platform. Contributions welcome (especially new engine adapters — they're the best way to validate the abstraction).
+See the banner at the top of this README for the current status. Contributions welcome — especially new engine adapters, which are the best way to validate the abstraction.
 
 ## ✦ License
 

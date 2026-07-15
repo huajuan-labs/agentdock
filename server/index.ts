@@ -7,7 +7,7 @@ import { config } from "./config.js";
 import { setupWebSocket } from "./ws-handler.js";
 import { getDb, listConversations, getMessages, deleteConversation } from "./db/index.js";
 import { listEngines } from "./engines/index.js";
-import { createUserWithPassword, getUser, getUserByName, listUsers, deleteUser, type IsolationLevel } from "./db/users.js";
+import { createUserWithPassword, getUser, getUserByName, getUserWithAuth, listUsers, deleteUser, seedDefaultAdmin, setUserPassword, type IsolationLevel } from "./db/users.js";
 import { generateToken, verifyToken, hashPassword, verifyPassword, extractToken } from "./auth/index.js";
 import { startWarmPoolMonitor, startIdleCleanup, cleanupOrphanRunners } from "./runner/index.js";
 import { startSandboxIdleCleanup } from "./sandbox/manager.js";
@@ -112,6 +112,53 @@ app.get("/api/auth/me", (req: any, res) => {
   res.json(user);
 });
 
+// Change password for the authenticated user (requires current password).
+app.post("/api/auth/change-password", async (req: any, res) => {
+  const token = extractToken(req.headers.authorization);
+  if (!token) {
+    res.status(401).json({ error: "No token provided" });
+    return;
+  }
+
+  const payload = verifyToken(token);
+  if (!payload) {
+    res.status(401).json({ error: "Invalid or expired token" });
+    return;
+  }
+
+  const { currentpassword, newpassword } = req.body ?? {};
+  if (!currentpassword || !newpassword) {
+    res.status(400).json({ error: "currentpassword and newpassword are required" });
+    return;
+  }
+  if (newpassword.length < 6) {
+    res.status(400).json({ error: "New password must be at least 6 characters" });
+    return;
+  }
+
+  const user = getUserWithAuth(payload.userId);
+  if (!user) {
+    res.status(404).json({ error: "User not found" });
+    return;
+  }
+
+  // 账号无密码（如 default 占位用户）禁止通过此接口设密，防止误用。
+  if (!user.passwordHash) {
+    res.status(403).json({ error: "This account cannot change password here" });
+    return;
+  }
+
+  const valid = await verifyPassword(currentpassword, user.passwordHash);
+  if (!valid) {
+    res.status(401).json({ error: "Current password is incorrect" });
+    return;
+  }
+
+  const newHash = await hashPassword(newpassword);
+  setUserPassword(user.id, newHash);
+  res.json({ ok: true });
+});
+
 // User routes (require auth for creation/deletion)
 app.get("/api/users", (_req, res) => {
   res.json(listUsers());
@@ -184,6 +231,8 @@ app.get("/{*splat}", (_req, res) => {
 });
 
 getDb();
+// 首次启动种入默认管理员账号 admin/123456（已存在则跳过）。
+seedDefaultAdmin();
 
 server.listen(config.port, () => {
   console.log(`Myclaw running at http://localhost:${config.port}`);
