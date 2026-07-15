@@ -16,7 +16,7 @@ Most agent frameworks assume a single trusted user on your laptop. The moment yo
 ▎多引擎  Pluggable engines  引擎可插拔,内置 4 引擎,加新引擎 ≈ 80 行 adapter
 ```
 
-**Built-in engines:** claude-code (via Claude Agent SDK) · deepagent (LangGraph + deepagents) · nanobot · openclaw-mini (TS core)
+**Built-in engines:** claude-sdk (via Claude Agent SDK) · deepagent (LangGraph + deepagents) · nanobot · openclaw-mini (TS core)
 
 ## ✦ Why
 
@@ -45,7 +45,7 @@ But the harder problem is **safety at scale**: a tool-bearing agent is dangerous
                             │  Docker (per-user-per-engine container)
         ┌───────────────────┼───────────────────┬──────────────┐
         ▼                   ▼                   ▼              ▼
-   claude-code          deepagent            nanobot      openclaw-mini
+   claude-sdk          deepagent            nanobot      openclaw-mini
    (Python SDK)      (LangGraph+deepagents)  (Python)     (TS, via bridge)
 ```
 
@@ -138,7 +138,7 @@ agentdock/
   agent-runner*/           # one per engine: Dockerfile + adapters/<engine>.py
   agent-runner-openclaw-mini/  # TS engine example: bridge.js + SubprocessBridgeAdapter
   web/build/index.html     # single-file chat UI (engine switcher, thinking, tool cards)
-  litellm-proxy.js         # optional anthropic→openai protocol proxy for claude-code engine
+  litellm-proxy.js         # optional anthropic→openai protocol proxy for claude-sdk engine
 ```
 
 ## ✦ Included third-party software
@@ -147,11 +147,10 @@ agentdock bundles or depends on these MIT-licensed projects (their LICENSE files
 
 | Component | License | Path |
 |---|---|---|
-| [nanobot](https://github.com/nanobot-ai/nanobot) | MIT © Xubin Ren & contributors | `agent-runner-nanobot/nanobot-src/` |
+| [nanobot](https://github.com/HKUDS/nanobot) | MIT © Xubin Ren & contributors | `agent-runner-nanobot/nanobot-src/` (pip package `nanobot-ai`) |
 | [openclaw-mini](https://github.com/voocel/openclaw-mini) | MIT © voocel | cloned at build time into the runner image |
-| nanoclaw (reference docs) | MIT © Gavriel | `docs/nanoclaw/` |
 
-The claude-code engine uses the [Claude Agent SDK](https://github.com/anthropics/claude-agent-sdk-python); the deepagent engine uses [deepagents](https://github.com/langchain-ai/deepagents) + LangGraph.
+The claude-sdk engine uses the [Claude Agent SDK](https://github.com/anthropics/claude-agent-sdk-python); the deepagent engine uses [deepagents](https://github.com/langchain-ai/deepagents) + LangGraph.
 
 ## ✦ Status
 
