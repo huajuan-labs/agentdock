@@ -2,6 +2,8 @@
 
 > Self-hostable multi-tenant agent runtime. Run tool-wielding AI agents safely for multiple users, with pluggable engines.
 
+**English** · [中文](README.zh-CN.md)
+
 > ⚠ **Status: experimental / demo-stage.** Four engines run end-to-end (streaming + thinking + tool calls verified), but this is **not production-hardened** — treat it as a strong starting point, not a finished platform. Not yet audited for untrusted-hostile tenants; see [SECURITY.md](SECURITY.md).
 
 agentdock is a self-hostable runtime that lets you deploy AI agents (with Bash, file access, and tools) **safely to multiple users**. Each user gets an isolated container and workspace; each agent engine plugs in via a thin adapter. Think of it as the **self-hostable platform layer for agent products** — like MinIO is to object storage, or Keycloak is to auth. You focus on your product; agentdock handles tenancy, isolation, and engine wiring.
@@ -11,9 +13,9 @@ Most agent frameworks assume a single trusted user on your laptop. The moment yo
 ## ✦ Three pillars
 
 ```
-▎多租户  Multi-tenant      每用户独立会话、工作区、配额
-▎隔离    Isolation          per-user-per-engine 容器 + sandbox,安全跑 Bash/文件工具
-▎多引擎  Pluggable engines  引擎可插拔,内置 4 引擎,加新引擎 ≈ 80 行 adapter
+▎Multi-tenant      per-user sessions, workspace, and quotas
+▎Isolation         per-user-per-engine container + sandbox; safely run Bash/file tools
+▎Pluggable engines swap engines freely; 4 built-in, add a new one in ~80 lines of adapter
 ```
 
 **Built-in engines:** claude-sdk (via Claude Agent SDK) · deepagent (LangGraph + deepagents) · nanobot · openclaw-mini (TS core)
@@ -70,8 +72,8 @@ That's it — one command builds the base image, all four engine images, the pro
 On first startup agentdock seeds a default admin account so you can log in immediately:
 
 ```
-账号 / name : admin
-密码 / password : 123456
+name          : admin
+password   : 123456
 ```
 
 **Change it before exposing the service publicly.** There is no role system — every registered user is equal — so treat `admin` simply as the pre-seeded first account, not a privileged one. Change the password via the API (requires the current password):
