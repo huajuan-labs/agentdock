@@ -35,6 +35,8 @@ services:
         condition: service_completed_successfully
       agent-runner-openclaw-mini:
         condition: service_completed_successfully
+      agent-runner-hermes:
+        condition: service_completed_successfully
       litellm:
         condition: service_started
 
@@ -108,6 +110,18 @@ services:
     image: agentdock-agent-runner-openclaw-mini:latest
     entrypoint: []
     command: ["echo", "OpenClaw-mini Runner image built"]
+    depends_on:
+      agent-runner-base:
+        condition: service_completed_successfully
+
+  # Hermes Runner 镜像构建（Python hermes-agent AIAgent 库模式）
+  agent-runner-hermes:
+    build:
+      context: .
+      dockerfile: ./agent-runner-hermes/Dockerfile
+    image: agentdock-agent-runner-hermes:latest
+    entrypoint: []
+    command: ["echo", "Hermes Runner image built"]
     depends_on:
       agent-runner-base:
         condition: service_completed_successfully

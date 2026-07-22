@@ -14,6 +14,7 @@ export const ENGINE_TOOLS: Record<string, string[]> = {
   "deepagent": ["Read", "Write", "Edit", "Bash", "Glob", "Grep"], // deepagents 内置工具集
   "nanobot": ["filesystem", "shell", "web_search", "web_fetch", "cron", "image_generation"],
   "openclaw-mini": ["Read", "Write", "Edit", "Bash", "Glob", "Grep"],
+  "hermes": ["Read", "Write", "Edit", "Bash", "Glob", "Grep"],
 };
 
 /** 取引擎工具集，未知引擎返回空数组（adapter 自行决定默认）。 */

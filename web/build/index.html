@@ -83,6 +83,7 @@ body{font-family:var(--font-body);background:var(--bg);color:var(--text);height:
 .engine-option[data-engine="deepagent"] .engine-dot{background:var(--tool);color:var(--tool)}
 .engine-option[data-engine="nanobot"] .engine-dot{background:var(--ok);color:var(--ok)}
 .engine-option[data-engine="openclaw-mini"] .engine-dot{background:#a78bfa;color:#a78bfa}
+.engine-option[data-engine="hermes"] .engine-dot{background:#f59e0b;color:#f59e0b}
 
 /* Sidebar Search */
 #sidebar-search{padding:0 16px 12px;display:flex;align-items:center;gap:8px;position:relative}
@@ -365,14 +366,22 @@ body{font-family:var(--font-body);background:var(--bg);color:var(--text);height:
 #thinking-toggle.on{border-color:var(--accent);color:var(--accent);background:var(--accent-dim);box-shadow:0 0 12px var(--accent-glow)}
 
 /* ========== Thinking Block ========== */
-.msg.thinking{align-self:flex-start;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);font-size:12px;color:var(--dim);max-width:72%;overflow:hidden;animation:msgIn .3s cubic-bezier(0.16,1,0.3,1) both}
-.msg.thinking .thinking-head{padding:8px 16px;cursor:pointer;display:flex;align-items:center;gap:8px;color:var(--dim);font-weight:500;border-bottom:1px solid transparent;transition:all var(--ease);font-family:var(--font-mono);font-size:12px}
+.msg.thinking{align-self:flex-start;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);font-size:12px;color:var(--dim);max-width:78%;overflow:hidden;animation:msgIn .3s cubic-bezier(0.16,1,0.3,1) both}
+/* 展开态放开 overflow，让 body 能撑高容器、内容可见；收起态保持 hidden 圆角干净 */
+.msg.thinking.open{overflow:visible}
+.msg.thinking .thinking-head{padding:10px 16px;cursor:pointer;display:flex;align-items:center;gap:8px;color:var(--dim);font-weight:500;border-bottom:1px solid transparent;transition:all var(--ease);font-family:var(--font-mono);font-size:12px;user-select:none}
 .msg.thinking .thinking-head:hover{background:var(--accent-dim);color:var(--text2)}
-.msg.thinking .thinking-head .arrow{transition:transform .25s var(--ease-spring);font-size:10px;opacity:.4}
+.msg.thinking .thinking-head .arrow{transition:transform .25s var(--ease-spring);font-size:10px;opacity:.5;display:inline-block}
 .msg.thinking.open .thinking-head{border-bottom-color:var(--border)}
-.msg.thinking.open .thinking-head .arrow{transform:rotate(90deg);opacity:.8}
-.msg.thinking .thinking-body{display:none;padding:10px 16px;white-space:pre-wrap;word-break:break-word;line-height:1.65;color:var(--dim);max-height:300px;overflow-y:auto;font-size:12px}
+.msg.thinking.open .thinking-head .arrow{transform:rotate(90deg);opacity:.85}
+/* 收起态：head 右侧显示首行摘要，让人不用展开也知道在想啥 */
+.msg.thinking .thinking-preview{color:var(--dim);opacity:.6;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;margin-left:4px}
+.msg.thinking.open .thinking-preview{display:none}
+/* body：展开时才显示，去掉 max-height 截断（改自然撑高 + 超长再滚） */
+.msg.thinking .thinking-body{display:none;padding:12px 16px;white-space:pre-wrap;word-break:break-word;line-height:1.7;color:var(--text2);max-height:60vh;overflow-y:auto;font-size:12.5px;border-top:1px solid var(--border-light)}
 .msg.thinking.open .thinking-body{display:block}
+/* 空内容不撑高，避免"展开变长但看不到字"的错觉 */
+.msg.thinking .thinking-body:empty{display:none;padding:0;border-top:none}
 
 /* ========== Empty State — 品牌瞬间 + 能力卡片 ========== */
 .empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;gap:28px;padding:60px 40px;text-align:center;opacity:0;animation:fadeIn .8s cubic-bezier(0.16,1,0.3,1) forwards}
@@ -427,6 +436,7 @@ body{font-family:var(--font-body);background:var(--bg);color:var(--text);height:
         <div class="engine-option" data-engine="deepagent"><span class="engine-dot"></span>DeepAgent</div>
         <div class="engine-option" data-engine="nanobot"><span class="engine-dot"></span>Nanobot</div>
         <div class="engine-option" data-engine="openclaw-mini"><span class="engine-dot"></span>OpenClaw Mini</div>
+        <div class="engine-option" data-engine="hermes"><span class="engine-dot"></span>Hermes</div>
       </div>
     </div>
   </div>
@@ -953,7 +963,8 @@ function handleEvent(msg) {
         currentAssistantEl.classList.add('streaming');
       }
       currentAssistantText += msg.content;
-      currentAssistantEl.textContent = currentAssistantText;
+      // 流式过程中实时 markdown 渲染（半截 markdown 可能短暂错乱，但 final 会收口）
+      currentAssistantEl.innerHTML = renderMarkdown(currentAssistantText);
       messages.scrollTop = messages.scrollHeight;
       break;
     case 'assistant_thinking_chunk':
@@ -961,17 +972,26 @@ function handleEvent(msg) {
       hideThinking();
       if (!currentThinkingEl) currentThinkingEl = addThinkingBlock();
       currentThinkingText += msg.content;
+      // 思考态默认展开（流式中可见推理过程），内容实时更新
+      currentThinkingEl.classList.add('open');
       const body = currentThinkingEl.querySelector('.thinking-body');
       if (body) body.textContent = currentThinkingText;
+      // 收起态预览：取首行非空文本，截断显示在 head 右侧
+      const preview = currentThinkingEl.querySelector('.thinking-preview');
+      if (preview) {
+        const firstLine = currentThinkingText.split('\n').find(l => l.trim()) || '';
+        preview.textContent = firstLine.slice(0, 80);
+      }
       messages.scrollTop = messages.scrollHeight;
       break;
     case 'assistant_final':
       hideThinking();
       if (currentAssistantEl) {
         currentAssistantEl.classList.remove('streaming');
-        if (msg.content && !receivedChunk) currentAssistantEl.textContent = msg.content;
-      } else if (msg.content && !receivedChunk) {
-        addMsg('assistant', msg.content);
+        // final 收口：无论是否流式过 chunk，都用 markdown 渲染最终完整文本
+        if (msg.content) currentAssistantEl.innerHTML = renderMarkdown(msg.content);
+      } else if (msg.content) {
+        const b = addMsg('assistant', msg.content);
       }
       currentAssistantEl = null;
       currentAssistantText = '';
@@ -1329,7 +1349,7 @@ function addThinkingBlock() {
   clearEmptyState();
   const el = document.createElement('div');
   el.className = 'msg thinking';
-  el.innerHTML = `<div class="thinking-head"><span class="arrow">▶</span><span>💭 思考过程</span></div><div class="thinking-body"></div>`;
+  el.innerHTML = `<div class="thinking-head"><span class="arrow">▶</span><span>💭 思考过程</span><span class="thinking-preview"></span></div><div class="thinking-body"></div>`;
   el.querySelector('.thinking-head').onclick = () => el.classList.toggle('open');
   messages.appendChild(el);
   return el;

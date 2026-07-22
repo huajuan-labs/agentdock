@@ -121,6 +121,7 @@ const RUNNER_IMAGES: Record<string, string> = {
   "deepagent": "agentdock-agent-runner-deepagent:latest",   // Python + deepagents
   "nanobot": "agentdock-agent-runner-nanobot:latest",       // Python + nanobot
   "openclaw-mini": "agentdock-agent-runner-openclaw-mini:latest",     // TS(openclaw-mini) + Python adapter 桥接
+  "hermes": "agentdock-agent-runner-hermes:latest",        // Python + hermes-agent (AIAgent 库模式)
 };
 
 /**
@@ -143,7 +144,7 @@ export interface RunnerConfig {
   userId: string;
   userName?: string;
   conversationId: string;
-  engine: "claude-sdk" | "deepagent" | "nanobot" | "openclaw-mini";
+  engine: "claude-sdk" | "deepagent" | "nanobot" | "openclaw-mini" | "hermes";
   workspaceDir: string;
   apiKey: string;
   baseUrl?: string;        // Anthropic 端点（claude-sdk 用）

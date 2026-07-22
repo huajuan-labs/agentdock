@@ -19,7 +19,7 @@ function prewarmRunnerForSession(session: ActiveSession): void {
     userId,
     userName: session.executionEnv.userName,
     conversationId: session.conversationId,
-    engine: session.engine as "claude-sdk" | "deepagent" | "nanobot",
+    engine: session.engine as "claude-sdk" | "deepagent" | "nanobot" | "hermes",
     workspaceDir: session.executionEnv.workspaceDir,
     apiKey: isClaude ? config.anthropicApiKey : config.openaiApiKey,
     baseUrl: isClaude ? config.anthropicBaseUrl : undefined,

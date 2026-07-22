@@ -25,6 +25,7 @@ export const ENGINE_CAPABILITIES: Record<string, EngineCapabilities> = {
   "deepagent": { streaming: true, thinking: true, tools: true, imageGen: false, maxTurns: 30 },
   "nanobot": { streaming: true, thinking: true, tools: true, imageGen: false, maxTurns: 30 },
   "openclaw-mini": { streaming: true, thinking: true, tools: true, imageGen: false, maxTurns: 30 },
+  "hermes": { streaming: true, thinking: true, tools: true, imageGen: false, maxTurns: 30 },
 };
 
 /** 取引擎能力，未知引擎返回全 false 的安全默认。 */

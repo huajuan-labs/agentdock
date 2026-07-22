@@ -3,6 +3,7 @@ import { ClaudeSdkEngine } from "./claude-sdk.js";
 import { DeepAgentEngine } from "./deepagent.js";
 import { NanobotEngine } from "./nanobot.js";
 import { OpenClawMiniEngine } from "./openclaw-mini.js";
+import { HermesEngine } from "./hermes.js";
 
 const engines = new Map<string, AgentEngine>();
 
@@ -11,6 +12,7 @@ registerEngine(new ClaudeSdkEngine());
 registerEngine(new DeepAgentEngine());
 registerEngine(new NanobotEngine());
 registerEngine(new OpenClawMiniEngine());
+registerEngine(new HermesEngine());
 
 export function registerEngine(engine: AgentEngine): void {
   engines.set(engine.type, engine);
